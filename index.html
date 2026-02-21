@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0e1a">
+<link rel="manifest" href="manifest.json">
+<title>SpeakMate AI 英語陪練</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0a0e1a;--surface:#131829;--surface2:#1a2035;--surface3:#222942;
+  --primary:#6366f1;--primary-glow:rgba(99,102,241,.25);
+  --accent:#22d3ee;--accent2:#a78bfa;--accent3:#f472b6;
+  --green:#34d399;--orange:#fb923c;--red:#f87171;--yellow:#fbbf24;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --radius:16px;--radius-sm:10px;
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+  --nav-h:64px;
+}
+html,body{height:100%;overflow:hidden;font-family:'Noto Sans TC','Outfit',sans-serif;background:var(--bg);color:var(--text)}
+body{display:flex;flex-direction:column}
+
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:4px}
+
+/* ===== Screens ===== */
+.screen{display:none;flex-direction:column;height:100%;overflow:hidden;position:relative}
+.screen.active{display:flex}
+
+/* ===== Splash ===== */
+#splash{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);transition:opacity .5s,transform .5s}
+#splash.hide{opacity:0;transform:scale(1.1);pointer-events:none}
+#splash .brand{font-family:'Outfit';font-size:2rem;font-weight:800;background:linear-gradient(135deg,var(--primary),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+#splash .sub{color:var(--text3);font-size:.8rem;margin-top:6px}
+
+/* ===== Bottom Nav ===== */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;height:var(--nav-h);padding-bottom:var(--safe-bottom);background:var(--surface);border-top:1px solid var(--surface3);display:flex;z-index:50;backdrop-filter:blur(16px);background:rgba(19,24,41,.92)}
+.bottom-nav .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;transition:all .2s;color:var(--text3);text-decoration:none;-webkit-tap-highlight-color:transparent}
+.bottom-nav .nav-item.active{color:var(--primary)}
+.bottom-nav .nav-item .nav-icon{font-size:1.3rem;line-height:1}
+.bottom-nav .nav-item .nav-label{font-size:.65rem;font-weight:500}
+
+/* ===== Settings Modal ===== */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px)}
+.modal-overlay.show{display:flex}
+.modal-sheet{background:var(--surface);border-radius:20px 20px 0 0;padding:24px 20px calc(24px + var(--safe-bottom));width:100%;max-width:480px;max-height:80vh;overflow-y:auto;animation:slideUp .3s ease}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal-sheet h3{font-family:'Outfit';font-size:1.15rem;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.modal-sheet .field{margin-bottom:16px}
+.modal-sheet label{display:block;font-size:.8rem;color:var(--text2);margin-bottom:6px;font-weight:500}
+.modal-sheet input,.modal-sheet select{width:100%;background:var(--surface2);border:1px solid var(--surface3);border-radius:var(--radius-sm);padding:12px 14px;color:var(--text);font-size:.9rem;outline:none;transition:border .2s}
+.modal-sheet input:focus{border-color:var(--primary)}
+.modal-sheet .hint{font-size:.72rem;color:var(--text3);margin-top:4px;line-height:1.4}
+.modal-sheet .btn-row{display:flex;gap:10px;margin-top:20px}
+.modal-sheet .btn-row button{flex:1}
+.modal-sheet .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
+.modal-sheet .toggle-row label{margin:0;font-size:.85rem;color:var(--text)}
+.toggle-switch{position:relative;width:48px;height:26px;cursor:pointer}
+.toggle-switch input{display:none}
+.toggle-switch .slider{position:absolute;inset:0;background:var(--surface3);border-radius:13px;transition:.3s}
+.toggle-switch .slider:before{content:'';position:absolute;width:20px;height:20px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.3s}
+.toggle-switch input:checked+.slider{background:var(--primary)}
+.toggle-switch input:checked+.slider:before{transform:translateX(22px)}
+
+/* ===== Home Screen ===== */
+.home-header{padding:20px 20px 0;display:flex;align-items:center;justify-content:space-between}
+.home-header .logo{font-family:'Outfit';font-weight:800;font-size:1.5rem;background:linear-gradient(135deg,var(--primary),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.home-header .settings-btn{width:40px;height:40px;border-radius:50%;background:var(--surface2);border:none;color:var(--text2);font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.home-header .settings-btn:hover{background:var(--surface3);color:var(--text)}
+
+.home-hero{padding:24px 20px 16px}
+.home-hero h2{font-family:'Outfit';font-size:1.35rem;font-weight:700;line-height:1.3;margin-bottom:6px}
+.home-hero h2 span{color:var(--accent)}
+.home-hero p{font-size:.82rem;color:var(--text2);line-height:1.5}
+
+.stats-row{display:flex;gap:10px;padding:0 20px 16px;overflow-x:auto}
+.stat-card{flex:0 0 auto;background:linear-gradient(135deg,var(--surface2),var(--surface));border:1px solid var(--surface3);border-radius:var(--radius-sm);padding:14px 18px;min-width:100px}
+.stat-card .num{font-family:'Outfit';font-size:1.5rem;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--primary));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.stat-card .lbl{font-size:.68rem;color:var(--text3);margin-top:2px}
+
+/* Progress mini chart */
+.progress-chart{margin:0 20px 16px;background:var(--surface);border:1px solid var(--surface3);border-radius:var(--radius-sm);padding:16px;height:100px}
+.progress-chart .chart-title{font-size:.72rem;color:var(--text3);margin-bottom:8px;font-weight:500}
+.progress-chart svg{width:100%;height:60px}
+
+/* Achievements row */
+.achievements-row{display:flex;gap:8px;padding:0 20px 16px;overflow-x:auto;scrollbar-width:none}
+.achievements-row::-webkit-scrollbar{display:none}
+.badge{display:flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--surface3);border-radius:20px;padding:6px 12px;white-space:nowrap;font-size:.72rem;color:var(--text2)}
+.badge.earned{border-color:var(--yellow);color:var(--yellow);background:rgba(251,191,36,.08)}
+.badge .badge-icon{font-size:.9rem}
+
+.section-title{padding:0 20px;font-family:'Outfit';font-size:.85rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.section-title::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--surface3),transparent)}
+
+.scenarios-grid{padding:0 20px calc(var(--nav-h) + 20px);display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1}
+.scenario-group-header{padding:12px 0 4px}
+.scenario-group-header .group-label{font-family:'Outfit';font-size:.82rem;font-weight:700;color:var(--text)}
+.scenario-group-header .group-desc{font-size:.68rem;color:var(--text3);display:block;margin-top:2px}
+.scenario-card{background:var(--surface);border:1px solid var(--surface3);border-radius:var(--radius);padding:14px 14px 14px 17px;cursor:pointer;transition:all .25s;border-left:3px solid var(--card-c1);flex-shrink:0}
+.scenario-card:active{transform:scale(.98);opacity:.85}
+.scenario-card .card-row1{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.scenario-card .card-icon{font-size:1.4rem;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--surface2);flex-shrink:0}
+.scenario-card .card-name{font-size:.9rem;font-weight:600;flex:1;min-width:0}
+.scenario-card .diff{font-size:.6rem;padding:2px 8px;border-radius:10px;font-weight:600;flex-shrink:0;line-height:1.4}
+.scenario-card .card-detail{font-size:.76rem;color:var(--text2);line-height:1.5;margin-bottom:8px}
+.scenario-card .card-phrases{display:flex;flex-wrap:wrap;gap:5px}
+.scenario-card .phrase-tag{font-size:.66rem;color:var(--accent);background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.15);border-radius:8px;padding:3px 8px;font-family:'Outfit',sans-serif}
+
+/* ===== Chat Screen ===== */
+.chat-header{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--surface);border-bottom:1px solid var(--surface3)}
+.back-btn{background:none;border:none;color:var(--text2);font-size:1.3rem;cursor:pointer;padding:4px}
+.scene-info{flex:1}
+.scene-info h3{font-size:.9rem;font-weight:600}
+.scene-info small{color:var(--text3);font-size:.7rem}
+.end-btn{background:var(--red);color:#fff;border:none;padding:8px 16px;border-radius:20px;font-size:.75rem;font-weight:600;cursor:pointer}
+.autoplay-btn{background:none;border:1px solid var(--surface3);color:var(--text3);padding:6px 10px;border-radius:16px;font-size:.7rem;cursor:pointer;margin-right:4px;transition:all .2s}
+.autoplay-btn.on{border-color:var(--primary);color:var(--primary);background:var(--primary-glow)}
+
+.chat-messages{flex:1;overflow-y:auto;padding:16px 16px 8px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+
+.msg{display:flex;flex-direction:column;max-width:88%;animation:fadeIn .3s ease}
+.msg.user{align-self:flex-end;align-items:flex-end}
+.msg.ai{align-self:flex-start;align-items:flex-start}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.bubble{padding:12px 16px;border-radius:18px;font-size:.88rem;line-height:1.55;word-break:break-word}
+.msg.user .bubble{background:var(--primary);color:#fff;border-bottom-right-radius:6px}
+.msg.ai .bubble{background:var(--surface2);color:var(--text);border:1px solid var(--surface3);border-bottom-left-radius:6px}
+
+.meta{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap}
+.play-btn,.translate-btn,.collect-btn{background:none;border:none;color:var(--text3);font-size:.72rem;cursor:pointer;padding:2px 6px;border-radius:8px;transition:all .2s}
+.play-btn:hover,.translate-btn:hover,.collect-btn:hover{color:var(--accent);background:var(--surface2)}
+.translate-btn.active{color:var(--accent)}
+
+.translation-text{font-size:.78rem;color:var(--text3);background:var(--surface);border:1px solid var(--surface3);border-radius:10px;padding:8px 12px;margin-top:4px;line-height:1.5;display:none}
+.translation-text.show{display:block;animation:fadeIn .2s}
+
+.score-badge{font-size:.72rem;padding:4px 10px;border-radius:10px;margin-top:4px;font-weight:500}
+.score-badge.good{background:rgba(52,211,153,.12);color:var(--green)}
+.score-badge.ok{background:rgba(34,211,238,.12);color:var(--accent)}
+.score-badge.poor{background:rgba(248,113,113,.12);color:var(--red)}
+
+.correction{font-size:.78rem;background:var(--surface);border:1px solid var(--surface3);border-radius:10px;padding:8px 12px;margin-top:4px;color:var(--text2);line-height:1.5}
+.correction .right{color:var(--green)}
+
+/* Quick reply chips */
+.quick-replies{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0 8px;animation:fadeIn .3s}
+.quick-chip{background:var(--surface2);border:1px solid var(--surface3);color:var(--text);border-radius:18px;padding:8px 16px;font-size:.78rem;cursor:pointer;transition:all .2s;max-width:90%}
+.quick-chip:active{background:var(--primary);border-color:var(--primary);transform:scale(.96)}
+
+/* Hint button */
+.hint-row{display:flex;justify-content:center;padding:4px 0}
+.hint-btn{background:var(--surface2);border:1px solid var(--surface3);color:var(--text2);border-radius:18px;padding:6px 16px;font-size:.75rem;cursor:pointer;transition:all .2s}
+.hint-btn:hover{border-color:var(--yellow);color:var(--yellow)}
+
+.typing{display:flex;gap:4px;padding:12px 16px;align-self:flex-start}
+.typing span{width:8px;height:8px;background:var(--text3);border-radius:50%;animation:bounce .6s infinite alternate}
+.typing span:nth-child(2){animation-delay:.2s}
+.typing span:nth-child(3){animation-delay:.4s}
+@keyframes bounce{to{transform:translateY(-6px);opacity:.4}}
+
+.chat-input{display:flex;gap:8px;padding:10px 16px calc(10px + var(--safe-bottom));background:var(--surface);border-top:1px solid var(--surface3);align-items:flex-end}
+.text-input{flex:1;background:var(--surface2);border:1px solid var(--surface3);border-radius:20px;padding:10px 16px;color:var(--text);font-size:.88rem;outline:none;resize:none;max-height:80px;font-family:inherit;line-height:1.4}
+.text-input:focus{border-color:var(--primary)}
+
+.mic-btn{width:44px;height:44px;border-radius:50%;border:none;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.mic-btn.idle{background:var(--surface2);color:var(--text2)}
+.mic-btn.recording{background:var(--red);color:#fff;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(248,113,113,.5)}50%{box-shadow:0 0 0 10px rgba(248,113,113,0)}}
+.send-btn{width:44px;height:44px;border-radius:50%;background:var(--primary);color:#fff;border:none;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.send-btn:disabled{opacity:.3;cursor:default}
+
+/* ===== Buttons ===== */
+.btn{padding:14px 24px;border-radius:var(--radius-sm);font-weight:600;font-size:.88rem;cursor:pointer;border:none;transition:all .2s;font-family:inherit}
+.btn:active{transform:scale(.96)}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-outline{background:transparent;color:var(--text2);border:1px solid var(--surface3)}
+
+/* ===== Report ===== */
+.report-header{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--surface);border-bottom:1px solid var(--surface3)}
+.report-header h3{font-size:.95rem;font-weight:700;font-family:'Outfit'}
+.report-body{flex:1;overflow-y:auto;padding:20px 16px calc(var(--nav-h) + 20px)}
+.report-score-ring{text-align:center;padding:20px 0}
+.score-ring{position:relative;display:inline-block}
+.score-ring svg .bg{fill:none;stroke:var(--surface3);stroke-width:8}
+.score-ring svg .fill{fill:none;stroke-width:8;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset 1s ease}
+.score-ring .value{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.score-ring .num{font-family:'Outfit';font-size:2.5rem;font-weight:800}
+.score-ring .lbl{font-size:.7rem;color:var(--text3)}
+.score-level{display:inline-block;padding:6px 20px;border-radius:20px;font-size:.85rem;font-weight:600;margin-top:10px}
+.report-dims{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 4px 16px}
+.dim-card{background:var(--surface);border:1px solid var(--surface3);border-radius:var(--radius-sm);padding:14px;text-align:center}
+.dim-icon{font-size:1.2rem;margin-bottom:4px}
+.dim-name{font-size:.72rem;color:var(--text3)}
+.dim-score{font-family:'Outfit';font-size:1.3rem;font-weight:700;margin:2px 0}
+.dim-bar{height:4px;background:var(--surface3);border-radius:2px;overflow:hidden}
+.dim-bar-fill{height:100%;border-radius:2px;transition:width .8s ease}
+.report-tips{background:var(--surface);border:1px solid var(--surface3);border-radius:var(--radius-sm);padding:16px;margin-bottom:16px}
+.report-tips h4{font-size:.85rem;margin-bottom:8px}
+.report-tips ul{padding-left:18px;font-size:.78rem;color:var(--text2);line-height:1.8}
+.report-actions{display:flex;gap:10px}
+.report-actions button{flex:1}
+
+/* ===== Vocabulary Screen ===== */
+.vocab-header{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--surface);border-bottom:1px solid var(--surface3)}
+.vocab-header h3{font-size:.95rem;font-weight:700;font-family:'Outfit';flex:1}
+.vocab-count{font-size:.72rem;color:var(--text3);background:var(--surface2);padding:4px 10px;border-radius:12px}
+.vocab-body{flex:1;overflow-y:auto;padding:16px 16px calc(var(--nav-h) + 16px)}
+.vocab-empty{text-align:center;padding:60px 20px;color:var(--text3)}
+.vocab-empty .big-icon{font-size:3rem;margin-bottom:12px}
+.vocab-empty p{font-size:.82rem;line-height:1.6}
+
+.vocab-tabs{display:flex;gap:8px;margin-bottom:16px}
+.vocab-tab{padding:8px 16px;border-radius:18px;font-size:.78rem;border:1px solid var(--surface3);background:var(--surface2);color:var(--text2);cursor:pointer;transition:all .2s}
+.vocab-tab.active{background:var(--primary);border-color:var(--primary);color:#fff}
+
+.vocab-card{background:var(--surface);border:1px solid var(--surface3);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:10px;animation:fadeIn .3s}
+.vocab-card .word{font-size:1rem;font-weight:600;color:var(--accent);margin-bottom:4px}
+.vocab-card .meaning{font-size:.78rem;color:var(--text2);margin-bottom:4px}
+.vocab-card .context{font-size:.72rem;color:var(--text3);font-style:italic;line-height:1.4}
+.vocab-card .card-actions{display:flex;gap:8px;margin-top:8px}
+.vocab-card .card-actions button{background:none;border:1px solid var(--surface3);color:var(--text3);font-size:.68rem;padding:4px 10px;border-radius:12px;cursor:pointer;transition:all .2s}
+.vocab-card .card-actions button:hover{border-color:var(--primary);color:var(--primary)}
+
+/* Sentence collection */
+.sentence-card{background:var(--surface);border:1px solid var(--surface3);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:10px}
+.sentence-card .en{font-size:.88rem;color:var(--text);margin-bottom:4px;line-height:1.5}
+.sentence-card .note{font-size:.72rem;color:var(--text3)}
+.sentence-card .card-actions{display:flex;gap:8px;margin-top:8px}
+.sentence-card .card-actions button{background:none;border:1px solid var(--surface3);color:var(--text3);font-size:.68rem;padding:4px 10px;border-radius:12px;cursor:pointer}
+
+/* ===== History Screen ===== */
+.history-body{flex:1;overflow-y:auto;padding:16px 16px calc(var(--nav-h) + 16px)}
+.history-card{background:var(--surface);border:1px solid var(--surface3);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:10px;cursor:pointer;transition:all .2s}
+.history-card:active{transform:scale(.98)}
+.history-card .h-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.history-card .h-scene{font-size:.85rem;font-weight:600}
+.history-card .h-score{font-family:'Outfit';font-weight:700;font-size:.85rem}
+.history-card .h-bottom{display:flex;justify-content:space-between;font-size:.7rem;color:var(--text3)}
+</style>
+</head>
+<body>
+
+<!-- Splash -->
+<div id="splash">
+  <div class="brand">SpeakMate</div>
+  <div class="sub">AI 英語口說陪練</div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsModal" onclick="if(event.target===this)closeSettings()">
+  <div class="modal-sheet">
+    <h3>⚙️ 設定</h3>
+    <div class="field">
+      <label>豆包 API Key</label>
+      <input type="password" id="apiKeyInput" placeholder="輸入 Volcengine ARK API Key">
+    </div>
+    <div class="field">
+      <label>模型 Endpoint ID</label>
+      <input type="text" id="endpointInput" placeholder="例如 ep-20241201...">
+    </div>
+    <div class="field">
+      <label>語速調節</label>
+      <select id="speechRate">
+        <option value="0.7">慢速 (0.7x)</option>
+        <option value="1" selected>正常 (1.0x)</option>
+        <option value="1.3">快速 (1.3x)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>難度偏好</label>
+      <select id="diffLevel">
+        <option value="beginner">初級 (Beginner)</option>
+        <option value="intermediate" selected>中級 (Intermediate)</option>
+        <option value="advanced">高級 (Advanced)</option>
+      </select>
+    </div>
+    <h3 style="margin-top:12px">🔊 語音合成 (TTS)</h3>
+    <div class="field">
+      <label>TTS App ID</label>
+      <input type="text" id="ttsAppIdInput" placeholder="火山引擎語音技術 App ID">
+    </div>
+    <div class="field">
+      <label>TTS Access Token</label>
+      <input type="password" id="ttsTokenInput" placeholder="輸入 Access Token">
+    </div>
+    <div class="field">
+      <label>英語音色</label>
+      <select id="ttsVoice">
+        <option value="BV001_streaming">通用女聲</option>
+        <option value="BV002_streaming" selected>通用男聲</option>
+        <option value="BV700_V2_streaming">燦燦（自然）</option>
+        <option value="BV406_V2_streaming">梓梓（溫柔）</option>
+        <option value="BV407_V2_streaming">燃燃（活力）</option>
+        <option value="BV701_V2_streaming">擎蒼（磁性）</option>
+      </select>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="closeSettings()">取消</button>
+      <button class="btn btn-primary" onclick="saveSettings()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Word Lookup Popup -->
+<div id="wordPopup" style="display:none;position:fixed;z-index:80;background:var(--surface);border:1px solid var(--surface3);border-radius:12px;padding:12px 16px;box-shadow:0 8px 32px rgba(0,0,0,.4);max-width:260px;animation:fadeIn .2s">
+  <div id="wordPopupText" style="font-size:.92rem;font-weight:600;color:var(--accent);margin-bottom:4px"></div>
+  <div id="wordPopupDef" style="font-size:.78rem;color:var(--text2);line-height:1.5;margin-bottom:8px"></div>
+  <div style="display:flex;gap:8px">
+    <button onclick="saveWordFromPopup()" style="flex:1;background:var(--primary);color:#fff;border:none;padding:6px;border-radius:8px;font-size:.72rem;cursor:pointer">📖 加入單字本</button>
+    <button onclick="closeWordPopup()" style="flex:1;background:var(--surface2);color:var(--text2);border:1px solid var(--surface3);padding:6px;border-radius:8px;font-size:.72rem;cursor:pointer">關閉</button>
+  </div>
+</div>
+
+<!-- ===== HOME SCREEN ===== -->
+<div class="screen active" id="homeScreen">
+  <div class="home-header">
+    <div class="logo">SpeakMate</div>
+    <button class="settings-btn" onclick="openSettings()" title="設定">⚙</button>
+  </div>
+  <div class="home-hero">
+    <h2>每天練口說，<span>自信開口說英語</span></h2>
+    <p>AI 陪你在真實情境中練習對話，即時糾正發音和語法</p>
+  </div>
+  <div class="stats-row">
+    <div class="stat-card"><div class="num" id="statDays">0</div><div class="lbl">連續天數</div></div>
+    <div class="stat-card"><div class="num" id="statSessions">0</div><div class="lbl">練習次數</div></div>
+    <div class="stat-card"><div class="num" id="statAvg">--</div><div class="lbl">平均分數</div></div>
+    <div class="stat-card"><div class="num" id="statWords">0</div><div class="lbl">單字量</div></div>
+  </div>
+
+  <!-- Progress Chart -->
+  <div class="progress-chart" id="progressChart">
+    <div class="chart-title">📈 近期分數趨勢</div>
+    <svg id="chartSvg" viewBox="0 0 300 60"></svg>
+  </div>
+
+  <!-- Achievement Badges -->
+  <div class="achievements-row" id="achievementsRow"></div>
+
+  <div class="section-title">選擇練習場景</div>
+  <div class="scenarios-grid" id="scenarioGrid"></div>
+</div>
+
+<!-- ===== CHAT SCREEN ===== -->
+<div class="screen" id="chatScreen">
+  <div class="chat-header">
+    <button class="back-btn" onclick="goHome()">←</button>
+    <div class="scene-info">
+      <h3 id="chatSceneName"></h3>
+      <small id="chatSceneDesc"></small>
+    </div>
+    <button class="autoplay-btn" id="autoplayBtn" onclick="toggleAutoplay()" title="自動播放">🔊 自動</button>
+    <button class="end-btn" onclick="endSession()">結束</button>
+  </div>
+  <div class="chat-messages" id="chatMessages"></div>
+  <div class="chat-input">
+    <textarea class="text-input" id="textInput" rows="1" placeholder="輸入英文或點擊麥克風說話..."></textarea>
+    <button class="mic-btn idle" id="micBtn" onclick="toggleMic()">🎤</button>
+    <button class="send-btn" id="sendBtn" onclick="sendText()" disabled>➤</button>
+  </div>
+</div>
+
+<!-- ===== REPORT SCREEN ===== -->
+<div class="screen" id="reportScreen">
+  <div class="report-header">
+    <button class="back-btn" onclick="goHome()">←</button>
+    <h3>📊 口語測評報告</h3>
+  </div>
+  <div class="report-body" id="reportBody"></div>
+</div>
+
+<!-- ===== VOCAB SCREEN ===== -->
+<div class="screen" id="vocabScreen">
+  <div class="vocab-header">
+    <h3>📖 學習筆記</h3>
+    <div class="vocab-count" id="vocabCount">0 個單字 · 0 個句子</div>
+  </div>
+  <div class="vocab-body" id="vocabBody"></div>
+</div>
+
+<!-- ===== HISTORY SCREEN ===== -->
+<div class="screen" id="historyScreen">
+  <div class="vocab-header">
+    <h3>📋 練習記錄</h3>
+  </div>
+  <div class="history-body" id="historyBody"></div>
+</div>
+
+<!-- Bottom Navigation -->
+<div class="bottom-nav" id="bottomNav">
+  <div class="nav-item active" onclick="switchTab('homeScreen')">
+    <div class="nav-icon">🏠</div>
+    <div class="nav-label">首頁</div>
+  </div>
+  <div class="nav-item" onclick="switchTab('vocabScreen')">
+    <div class="nav-icon">📖</div>
+    <div class="nav-label">筆記</div>
+  </div>
+  <div class="nav-item" onclick="switchTab('historyScreen')">
+    <div class="nav-icon">📋</div>
+    <div class="nav-label">記錄</div>
+  </div>
+</div>
+
+<script>
+// ===== SCENARIOS (12 total) =====
+const SCENARIOS = [
+  { id:'daily', icon:'☀️', name:'日常寒暄', desc:'打招呼、聊天氣、週末計劃', diff:'初級', c1:'#34d399', c2:'#22d3ee',
+    detail:'和鄰居展開輕鬆對話，學習問候、閒聊天氣和分享週末計劃等日常英語表達。',
+    phrases:['How\'s it going?','Any plans for the weekend?','Sounds like fun!'],
+    prompt:'You are a friendly neighbor. Start a casual conversation about weather, weekend plans, or daily life. Keep it natural and light.'},
+  { id:'cafe', icon:'☕', name:'咖啡廳點餐', desc:'點飲料、詢問推薦、買單', diff:'初級', c1:'#fb923c', c2:'#f97316',
+    detail:'在咖啡廳點餐的完整流程：看菜單、詢問推薦、選擇尺寸口味、外帶或內用、付款。',
+    phrases:['I\'d like a cappuccino, please.','What do you recommend?','For here or to go?'],
+    prompt:'You are a barista at a cozy café. Help the customer order drinks and food. Mention specials and ask about preferences.'},
+  { id:'restaurant', icon:'🍽️', name:'餐廳用餐', desc:'預約訂位、點菜、結帳', diff:'初級', c1:'#f472b6', c2:'#f43f5e',
+    detail:'模擬西餐廳用餐場景：電話訂位、讀菜單、詢問素食選項、點紅酒、請求帳單。',
+    phrases:['A table for two, please.','Could I see the wine list?','Check, please.'],
+    prompt:'You are a waiter at an upscale restaurant. Help the guest with reservations, menu recommendations, dietary restrictions, and billing.'},
+  { id:'travel', icon:'✈️', name:'旅遊出行', desc:'機場、飯店、問路導航', diff:'中級', c1:'#6366f1', c2:'#818cf8',
+    detail:'旅行住宿全流程：酒店入住登記、詢問設施、請求當地景點推薦、安排交通出行。',
+    phrases:['I have a reservation under...','Is breakfast included?','How do I get to the old town?'],
+    prompt:'You are a hotel receptionist. Help the guest with check-in, room issues, local recommendations, and transportation questions.'},
+  { id:'shop', icon:'🛍️', name:'購物砍價', desc:'逛商場、比較商品、退換貨', diff:'中級', c1:'#a78bfa', c2:'#c084fc',
+    detail:'商場購物的完整對話：尋找商品、試穿試用、比較價格、詢問折扣、辦理退換貨。',
+    phrases:['Do you have this in a size medium?','Can I try it on?','What\'s your return policy?'],
+    prompt:'You are a shop assistant at a department store. Help the customer find products, compare options, discuss prices and return policies.'},
+  { id:'doctor', icon:'🏥', name:'看醫生', desc:'描述症狀、聽取建議', diff:'中級', c1:'#f472b6', c2:'#ec4899',
+    detail:'練習就醫英語：描述身體症狀和疼痛程度、回答醫生問診、理解診斷和處方建議。',
+    phrases:['I\'ve had a headache for three days.','It hurts when I swallow.','Do I need a prescription?'],
+    prompt:'You are a general practitioner doctor. Listen to the patient describe symptoms, ask follow-up questions, and give medical advice.'},
+  { id:'rent', icon:'🏠', name:'租房看房', desc:'詢問房源、看房、簽約', diff:'中級', c1:'#22d3ee', c2:'#0ea5e9',
+    detail:'租房英語全流程：詢問房源和價格、實地看房、了解租約條款和押金、協商租金。',
+    phrases:['What\'s the monthly rent?','Is it furnished?','How long is the lease?'],
+    prompt:'You are a real estate agent showing apartments. Discuss rent, utilities, lease terms, neighborhood amenities, and help the tenant make decisions.'},
+  { id:'phone', icon:'📞', name:'電話客服', desc:'投訴問題、查詢進度', diff:'中級', c1:'#f59e0b', c2:'#d97706',
+    detail:'練習電話溝通：撥打客服熱線投訴問題、追蹤訂單狀態、申請退貨退款、解決糾紛。',
+    phrases:['I\'d like to track my order.','Could I speak to a manager?','I\'d like a refund, please.'],
+    prompt:'You are a customer service representative. Handle complaints, process returns, track orders, and resolve issues politely and efficiently.'},
+  { id:'party', icon:'🎉', name:'社交派對', desc:'自我介紹、閒聊認識新朋友', diff:'中級', c1:'#34d399', c2:'#10b981',
+    detail:'派對社交場景：自我介紹、與陌生人破冰、聊興趣愛好和工作、交換聯繫方式。',
+    phrases:['Nice to meet you! I\'m...','What do you do for a living?','We should keep in touch!'],
+    prompt:'You are a guest at a house party. Make small talk, introduce yourself, ask about hobbies and jobs, share stories, and be socially engaging.'},
+  { id:'business', icon:'💼', name:'商務會議', desc:'提案簡報、討論合作', diff:'高級', c1:'#22d3ee', c2:'#06b6d4',
+    detail:'職場商務英語：會議報告、提出方案和預算、討論時間節點、分配任務和行動項目。',
+    phrases:['Let\'s go over the agenda.','I\'d like to propose...','What\'s our timeline for this?'],
+    prompt:'You are a business partner in a meeting. Discuss project proposals, timelines, budgets, and collaboration opportunities professionally.'},
+  { id:'interview', icon:'🎯', name:'面試模擬', desc:'自我介紹、回答提問', diff:'高級', c1:'#f87171', c2:'#ef4444',
+    detail:'模擬英語面試：自我介紹、回答行為面試題、描述過去經驗、展示軟技能、向面試官提問。',
+    phrases:['I have 5 years of experience in...','My greatest strength is...','Could you tell me about the team?'],
+    prompt:'You are an HR interviewer at a tech company. Conduct a professional job interview including self-introduction, experience questions, and behavioral questions.'},
+  { id:'debate', icon:'🗣️', name:'觀點辯論', desc:'表達觀點、反駁論證', diff:'高級', c1:'#fbbf24', c2:'#f59e0b',
+    detail:'高階英語辯論：清晰表達立場、提出論據支持觀點、禮貌反駁對方、尋找共識。',
+    phrases:['In my opinion...','I see your point, however...','Let me play devil\'s advocate.'],
+    prompt:'You are a debate partner. Discuss a controversial topic, present arguments, challenge the user\'s views politely and encourage critical thinking.'},
+];
+
+// ===== ACHIEVEMENTS =====
+const ACHIEVEMENTS = [
+  { id:'first', icon:'🎯', name:'初次開口', desc:'完成第一次練習', check: s => s.sessions >= 1 },
+  { id:'streak3', icon:'🔥', name:'三日連續', desc:'連續練習3天', check: s => s.days >= 3 },
+  { id:'streak7', icon:'⚡', name:'週間戰士', desc:'連續練習7天', check: s => s.days >= 7 },
+  { id:'ten', icon:'🏅', name:'十次練習', desc:'完成10次練習', check: s => s.sessions >= 10 },
+  { id:'fifty', icon:'🏆', name:'半百達人', desc:'完成50次練習', check: s => s.sessions >= 50 },
+  { id:'high80', icon:'⭐', name:'優等生', desc:'平均分超過80', check: s => s.scores.length>0 && (s.scores.reduce((a,b)=>a+b,0)/s.scores.length)>=80 },
+  { id:'vocab20', icon:'📚', name:'詞彙達人', desc:'收藏20個單字', check: () => getVocab().length >= 20 },
+  { id:'allscene', icon:'🌍', name:'場景全通', desc:'嘗試所有場景', check: s => (s.scenesPlayed||[]).length >= 12 },
+];
+
+// ===== STATE =====
+let state = {
+  apiKey: localStorage.getItem('sm_apiKey') || '',
+  endpoint: localStorage.getItem('sm_endpoint') || '',
+  speechRate: parseFloat(localStorage.getItem('sm_rate') || '1'),
+  diffLevel: localStorage.getItem('sm_diff') || 'intermediate',
+  ttsAppId: localStorage.getItem('sm_ttsAppId') || '',
+  ttsToken: localStorage.getItem('sm_ttsToken') || '',
+  ttsVoice: localStorage.getItem('sm_ttsVoice') || 'BV002_streaming',
+  autoPlay: localStorage.getItem('sm_autoPlay') === 'true',
+  stats: JSON.parse(localStorage.getItem('sm_stats') || '{"days":0,"sessions":0,"scores":[],"lastDate":"","scenesPlayed":[]}'),
+  currentScenario: null,
+  messages: [],
+  sessionMsgs: [],
+  isRecording: false,
+  manualStop: false,
+  recognition: null,
+  popupWord: null,
+};
+
+// ===== INIT =====
+window.addEventListener('load', () => {
+  setTimeout(() => document.getElementById('splash').classList.add('hide'), 1000);
+  renderScenarios();
+  updateStats();
+  renderAchievements();
+  renderProgressChart();
+  setupSpeechRecognition();
+  
+  document.getElementById('autoplayBtn').classList.toggle('on', state.autoPlay);
+  
+  // Event delegation for chat buttons
+  document.getElementById('chatMessages').addEventListener('click', (e) => {
+    const speakBtn = e.target.closest('[data-speak]');
+    if (speakBtn) {
+      const msgDiv = speakBtn.closest('.msg');
+      if (msgDiv && msgDiv._speakText) speak(speakBtn, msgDiv._speakText);
+      return;
+    }
+    const transBtn = e.target.closest('[data-translate]');
+    if (transBtn) {
+      toggleTranslation(transBtn);
+      return;
+    }
+    const collectBtn = e.target.closest('[data-collect]');
+    if (collectBtn) {
+      collectSentence(collectBtn);
+      return;
+    }
+    const chip = e.target.closest('.quick-chip');
+    if (chip) {
+      document.getElementById('textInput').value = chip.textContent;
+      sendText();
+      return;
+    }
+    const hintBtn = e.target.closest('.hint-btn');
+    if (hintBtn) {
+      getHint();
+      return;
+    }
+    // Word tap on AI bubble
+    handleWordTap(e);
+  });
+  
+  document.getElementById('textInput').addEventListener('input', e => {
+    e.target.style.height = 'auto';
+    e.target.style.height = Math.min(e.target.scrollHeight, 80) + 'px';
+    document.getElementById('sendBtn').disabled = !e.target.value.trim();
+  });
+  document.getElementById('textInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); }
+  });
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+});
+
+// ===== TAB NAVIGATION =====
+function switchTab(screenId) {
+  // Hide nav during chat
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  
+  document.querySelectorAll('.nav-item').forEach((n, i) => {
+    n.classList.toggle('active', ['homeScreen','vocabScreen','historyScreen'][i] === screenId);
+  });
+  
+  const showNav = ['homeScreen','vocabScreen','historyScreen'].includes(screenId);
+  document.getElementById('bottomNav').style.display = showNav ? 'flex' : 'flex';
+  
+  if (screenId === 'vocabScreen') renderVocabScreen();
+  if (screenId === 'historyScreen') renderHistoryScreen();
+  if (screenId === 'homeScreen') { updateStats(); renderProgressChart(); renderAchievements(); }
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById('bottomNav').style.display = ['chatScreen','reportScreen'].includes(id) ? 'none' : 'flex';
+}
+function goHome() { switchTab('homeScreen'); }
+
+// ===== SETTINGS =====
+function openSettings() {
+  document.getElementById('apiKeyInput').value = state.apiKey;
+  document.getElementById('endpointInput').value = state.endpoint;
+  document.getElementById('speechRate').value = state.speechRate;
+  document.getElementById('diffLevel').value = state.diffLevel;
+  document.getElementById('ttsAppIdInput').value = state.ttsAppId;
+  document.getElementById('ttsTokenInput').value = state.ttsToken;
+  document.getElementById('ttsVoice').value = state.ttsVoice;
+  document.getElementById('settingsModal').classList.add('show');
+}
+function closeSettings() { document.getElementById('settingsModal').classList.remove('show'); }
+function saveSettings() {
+  state.apiKey = document.getElementById('apiKeyInput').value.trim();
+  state.endpoint = document.getElementById('endpointInput').value.trim();
+  state.speechRate = parseFloat(document.getElementById('speechRate').value);
+  state.diffLevel = document.getElementById('diffLevel').value;
+  state.ttsAppId = document.getElementById('ttsAppIdInput').value.trim();
+  state.ttsToken = document.getElementById('ttsTokenInput').value.trim();
+  state.ttsVoice = document.getElementById('ttsVoice').value;
+  localStorage.setItem('sm_apiKey', state.apiKey);
+  localStorage.setItem('sm_endpoint', state.endpoint);
+  localStorage.setItem('sm_rate', state.speechRate);
+  localStorage.setItem('sm_diff', state.diffLevel);
+  localStorage.setItem('sm_ttsAppId', state.ttsAppId);
+  localStorage.setItem('sm_ttsToken', state.ttsToken);
+  localStorage.setItem('sm_ttsVoice', state.ttsVoice);
+  closeSettings();
+}
+
+// ===== STATS & ACHIEVEMENTS =====
+function updateStats() {
+  const today = new Date().toDateString();
+  if (state.stats.lastDate && state.stats.lastDate !== today) {
+    const last = new Date(state.stats.lastDate);
+    const diff = Math.floor((new Date(today) - last) / 86400000);
+    if (diff > 1) state.stats.days = 0;
+  }
+  document.getElementById('statDays').textContent = state.stats.days;
+  document.getElementById('statSessions').textContent = state.stats.sessions;
+  const avg = state.stats.scores.length > 0 
+    ? Math.round(state.stats.scores.reduce((a,b) => a+b, 0) / state.stats.scores.length) : '--';
+  document.getElementById('statAvg').textContent = avg;
+  document.getElementById('statWords').textContent = getVocab().length;
+}
+
+function renderAchievements() {
+  const row = document.getElementById('achievementsRow');
+  row.innerHTML = ACHIEVEMENTS.map(a => {
+    const earned = a.check(state.stats);
+    return `<div class="badge ${earned?'earned':''}"><span class="badge-icon">${a.icon}</span>${a.name}</div>`;
+  }).join('');
+}
+
+function renderProgressChart() {
+  const scores = state.stats.scores.slice(-15);
+  const svg = document.getElementById('chartSvg');
+  if (scores.length < 2) {
+    svg.innerHTML = '<text x="150" y="35" text-anchor="middle" fill="#64748b" font-size="10">完成更多練習後顯示趨勢圖</text>';
+    return;
+  }
+  const w = 300, h = 60, pad = 10;
+  const xStep = (w - pad*2) / (scores.length - 1);
+  const minS = Math.max(0, Math.min(...scores) - 10), maxS = Math.min(100, Math.max(...scores) + 10);
+  const pts = scores.map((s, i) => {
+    const x = pad + i * xStep;
+    const y = h - pad - ((s - minS) / (maxS - minS)) * (h - pad*2);
+    return `${x},${y}`;
+  });
+  const gradient = `<defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#6366f1" stop-opacity="0.3"/><stop offset="100%" stop-color="#6366f1" stop-opacity="0"/></linearGradient></defs>`;
+  const area = `<polygon points="${pad},${h-pad} ${pts.join(' ')} ${pad+(scores.length-1)*xStep},${h-pad}" fill="url(#cg)"/>`;
+  const line = `<polyline points="${pts.join(' ')}" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round"/>`;
+  const dots = scores.map((s, i) => {
+    const x = pad + i * xStep;
+    const y = h - pad - ((s - minS) / (maxS - minS)) * (h - pad*2);
+    return `<circle cx="${x}" cy="${y}" r="3" fill="#6366f1" stroke="#0a0e1a" stroke-width="1.5"/>`;
+  }).join('');
+  svg.innerHTML = gradient + area + line + dots;
+}
+
+// ===== RENDER SCENARIOS =====
+function renderScenarios() {
+  const grid = document.getElementById('scenarioGrid');
+  const groups = [
+    { label:'🟢 初級 Beginner', desc:'簡單詞彙，短句對話，適合入門', items: SCENARIOS.filter(s=>s.diff==='初級') },
+    { label:'🟡 中級 Intermediate', desc:'日常溝通，混合句型，生活實用', items: SCENARIOS.filter(s=>s.diff==='中級') },
+    { label:'🔴 高級 Advanced', desc:'豐富詞彙，慣用語和複雜表達', items: SCENARIOS.filter(s=>s.diff==='高級') },
+  ];
+  grid.innerHTML = groups.map(g => `
+    <div class="scenario-group-header">
+      <span class="group-label">${g.label}</span>
+      <span class="group-desc">${g.desc}</span>
+    </div>
+    ${g.items.map(s => `
+      <div class="scenario-card" style="--card-c1:${s.c1};--card-c2:${s.c2};border-left-color:${s.c1}" onclick="startScenario('${s.id}')">
+        <div class="card-row1">
+          <div class="card-icon">${s.icon}</div>
+          <div class="card-name">${s.name}</div>
+          <div class="diff" style="background:${s.c1}20;color:${s.c1}">${s.diff}</div>
+        </div>
+        <div class="card-detail">${s.detail}</div>
+        <div class="card-phrases">
+          ${(s.phrases||[]).map(p => `<span class="phrase-tag">${p}</span>`).join('')}
+        </div>
+      </div>
+    `).join('')}
+  `).join('');
+}
+
+// ===== START SCENARIO =====
+async function startScenario(id) {
+  const sc = SCENARIOS.find(s => s.id === id);
+  if (!sc) return;
+  state.currentScenario = sc;
+  state.messages = [];
+  state.sessionMsgs = [];
+  
+  document.getElementById('chatSceneName').innerHTML = `${sc.icon} ${sc.name}`;
+  document.getElementById('chatSceneDesc').textContent = sc.desc;
+  document.getElementById('chatMessages').innerHTML = '';
+  document.getElementById('textInput').value = '';
+  
+  showScreen('chatScreen');
+
+  const diffText = {beginner:'Use simple vocabulary and short sentences. Speak slowly.',
+    intermediate:'Use moderate vocabulary. Mix simple and complex sentences.',
+    advanced:'Use rich vocabulary, idioms, and complex sentence structures.'}[state.diffLevel];
+
+  const systemMsg = `You are an English conversation partner for a Chinese learner. 
+Scene: ${sc.name} - ${sc.desc}
+Role: ${sc.prompt}
+Difficulty: ${state.diffLevel}. ${diffText}
+
+RULES:
+1. Always respond in English only. Keep responses 2-4 sentences.
+2. After EVERY response to user input, add assessment in this format at the END (on a new line):
+   <!--EVAL:{"grammar":0-10,"vocabulary":0-10,"fluency":0-10,"pronunciation_hint":"brief tip","correction":"corrected sentence if errors, or empty","explanation":"brief explanation in Chinese if correction needed, or empty"}-->
+3. After EVERY response, also add 2-3 suggested reply options for the user:
+   <!--REPLIES:["option1","option2","option3"]-->
+4. Be encouraging but accurate in corrections.
+5. If the user seems stuck, offer prompts or choices.
+6. Stay in character for the scenario.
+7. Start the conversation naturally - greet and set the scene.`;
+
+  state.messages = [{ role: 'system', content: systemMsg }];
+  await callAI();
+  
+  // Track scene played
+  if (!state.stats.scenesPlayed) state.stats.scenesPlayed = [];
+  if (!state.stats.scenesPlayed.includes(id)) {
+    state.stats.scenesPlayed.push(id);
+    localStorage.setItem('sm_stats', JSON.stringify(state.stats));
+  }
+}
+
+// ===== CALL AI =====
+async function callAI(userMsg) {
+  if (userMsg) {
+    state.messages.push({ role: 'user', content: userMsg });
+    state.sessionMsgs.push({ role: 'user', content: userMsg, time: new Date() });
+    addMsgBubble('user', userMsg);
+  }
+  
+  showTyping();
+
+  try {
+    let aiText = '';
+    if (state.apiKey && state.endpoint) {
+      const res = await fetch('https://ark.cn-beijing.volces.com/api/v3/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${state.apiKey}` },
+        body: JSON.stringify({ model: state.endpoint, messages: state.messages, temperature: 0.8, max_tokens: 600 })
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error?.message || `API Error ${res.status}`);
+      }
+      const data = await res.json();
+      aiText = data.choices[0].message.content;
+    } else {
+      aiText = getDemoResponse(userMsg);
+    }
+
+    state.messages.push({ role: 'assistant', content: aiText });
+    
+    // Parse eval, replies
+    const evalMatch = aiText.match(/<!--EVAL:(.*?)-->/s);
+    const repliesMatch = aiText.match(/<!--REPLIES:(.*?)-->/s);
+    let evalData = null, replies = [];
+    let displayText = aiText.replace(/<!--EVAL:.*?-->/s, '').replace(/<!--REPLIES:.*?-->/s, '').trim();
+    
+    if (evalMatch) { try { evalData = JSON.parse(evalMatch[1]); } catch(e) {} }
+    if (repliesMatch) { try { replies = JSON.parse(repliesMatch[1]); } catch(e) {} }
+    
+    state.sessionMsgs.push({ role: 'assistant', content: displayText, eval: evalData, time: new Date() });
+    removeTyping();
+    addMsgBubble('ai', displayText, evalData, replies);
+    
+  } catch(err) {
+    removeTyping();
+    addMsgBubble('ai', `⚠️ ${err.message}\n\n請檢查 API 設定是否正確。`);
+  }
+}
+
+// ===== HINT =====
+async function getHint() {
+  if (!state.messages.length) return;
+  const hintMsg = { role: 'user', content: '[HINT REQUEST] The user is stuck. Suggest 3 possible things they could say next in English, with Chinese translations. Format each on a new line: "English sentence" — 中文翻譯. Do NOT add EVAL or REPLIES tags.' };
+  state.messages.push(hintMsg);
+  showTyping();
+  
+  try {
+    let aiText = '';
+    if (state.apiKey && state.endpoint) {
+      const res = await fetch('https://ark.cn-beijing.volces.com/api/v3/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${state.apiKey}` },
+        body: JSON.stringify({ model: state.endpoint, messages: state.messages, temperature: 0.9, max_tokens: 300 })
+      });
+      const data = await res.json();
+      aiText = data.choices[0].message.content;
+    } else {
+      aiText = '💡 Try saying:\n"Could I have a coffee please?" — 我可以來杯咖啡嗎？\n"What do you recommend?" — 你推薦什麼？\n"How much is that?" — 那個多少錢？';
+    }
+    state.messages.push({ role: 'assistant', content: aiText });
+    removeTyping();
+    addMsgBubble('hint', aiText.replace(/<!--.*?-->/gs, '').trim());
+  } catch(e) {
+    removeTyping();
+  }
+}
+
+// ===== DEMO RESPONSES =====
+function getDemoResponse(userMsg) {
+  const sc = state.currentScenario;
+  const turn = state.sessionMsgs.filter(m => m.role === 'assistant').length;
+  const E = (g,v,f,hint,corr,expl) => `\n<!--EVAL:{"grammar":${g},"vocabulary":${v},"fluency":${f},"pronunciation_hint":"${hint}","correction":"${corr}","explanation":"${expl}"}-->`;
+  const R = (...opts) => `\n<!--REPLIES:${JSON.stringify(opts)}-->`;
+  
+  const demoBank = {
+    daily: [
+      `Hey there! Nice weather today, isn't it? The sun is shining beautifully. So, do you have any plans for the weekend?` + R("I'm thinking about going hiking","Not really, maybe just rest at home","I might meet some friends for dinner"),
+      `That sounds great! I was thinking about going to the park myself. Have you been to the new park near the river? I heard it's really beautiful this time of year.` + E(8,7,7,"Pay attention to the 'th' sound in 'the' and 'there'.","","") + R("Yes, I went there last week","No, is it nice?","Where exactly is it?"),
+      `Oh really? That's awesome! The river trail is my favorite part. Do you usually go alone or with friends? I find it more fun to go with company.` + E(7,7,8,"Try connecting words more naturally, like 'I've been' instead of 'I have been'.","","") + R("I usually go with my family","I prefer going alone actually","Sometimes with colleagues from work"),
+      `I totally get that! By the way, have you tried any new restaurants lately? A new Italian place just opened on Main Street and I've been dying to try it.` + E(8,8,7,"The word 'restaurant' is pronounced RES-tuh-rahnt, not res-TAU-rant.","","") + R("No, but I love Italian food!","I actually went to a new Thai place","I prefer cooking at home"),
+      `Oh, you should definitely check it out! I heard their pasta is amazing. What kind of food do you usually enjoy? I'm always looking for recommendations.` + E(7,8,8,"Great job! Try to use more descriptive adjectives like 'delicious' or 'fantastic'.","","") + R("I love Chinese food the most","I enjoy trying different cuisines","Anything with seafood is great"),
+      `That's great taste! Speaking of food, I'm actually thinking about learning to cook some new dishes. Do you cook often? Any secret recipes you'd like to share?` + E(8,7,7,"Remember to use rising intonation for yes/no questions.","","") + R("I cook every day actually","Not really, I'm terrible at cooking","I can make a great stir-fry!"),
+      `Haha, that's wonderful! Well, it's been really nice chatting with you. We should hang out sometime — maybe grab coffee or try that Italian place together. What do you think?` + E(8,8,8,"Excellent! Your conversation flow is very natural.","","") + R("That sounds like a plan!","Sure, how about this Saturday?","I'd love that, let me check my schedule"),
+    ],
+    cafe: [
+      `Welcome to Sunny Side Café! ☕ We have some great specials today — our seasonal pumpkin spice latte is very popular, and we just started serving fresh blueberry scones. Can I start you off with something to drink?` + R("I'd like a cappuccino please","What do you recommend?","Do you have any iced drinks?"),
+      `Great choice! We make our cappuccino with locally roasted beans. Would you like it hot or iced? And what size — small, medium, or large?` + E(8,7,7,"Remember to stress the first syllable in 'cappuccino': ka-puh-CHEE-no.","","") + R("Medium hot please","Iced and large","What's the price difference?"),
+      `A medium hot cappuccino, coming right up! That'll be $4.50. Would you also like to add any food? Our blueberry scones and avocado toast are freshly made this morning.` + E(7,8,7,"Good pronunciation! Try saying 'I'd like' instead of 'I want' for a more polite tone.","","") + R("I'll have an avocado toast","Just the coffee is fine","How much is the scone?"),
+      `Excellent taste! The avocado toast comes with a side salad and cherry tomatoes. Would you like to add any extra toppings? We have smoked salmon, poached egg, or feta cheese for an additional $2 each.` + E(8,7,8,"The word 'avocado' has stress on the third syllable: a-vuh-KAH-do.","","") + R("A poached egg sounds great","No extras, keep it simple","How about both salmon and egg?"),
+      `Perfect! So that's one medium hot cappuccino and one avocado toast with a poached egg. Would you like to eat here or take it to go? We also have free Wi-Fi if you'd like to stay.` + E(8,8,7,"Nicely done! Remember 'eat here' is more natural than 'eat in here'.","","") + R("I'll eat here please","To go, I'm in a hurry","I'll stay, what's the Wi-Fi password?"),
+      `Here's your order! The Wi-Fi password is on the receipt. Is there anything else I can help you with? We also have a loyalty card — buy 9 drinks, get the 10th free!` + E(7,8,8,"Your ordering skills are great! Try using 'Could I get...' for variety.","","") + R("I'd like a loyalty card please","Can I get the bill?","Do you have any desserts?"),
+      `Here's your loyalty card! I've already stamped today's coffee. We hope you enjoy your meal! Don't hesitate to let me know if you need anything else. Have a wonderful day!` + E(8,8,8,"Excellent conversation! Very natural and polite throughout.","","") + R("Thank you so much!","This was great, I'll come back","Can I leave a tip?"),
+    ],
+    restaurant: [
+      `Good evening and welcome to La Maison! Do you have a reservation with us tonight, or would you like to see if we have a table available?` + R("Yes, I have a reservation under...","No reservation, is there a table for two?","How long is the wait?"),
+      `Wonderful! Let me show you to your table. Here are your menus. Tonight's specials include pan-seared salmon with asparagus and a truffle mushroom risotto. Can I start you off with some drinks?` + E(7,7,7,"'Reservation' has stress on the third syllable: re-zer-VAY-shun.","","") + R("Could I see the wine list?","Just water for now, thanks","What wines pair well with the salmon?"),
+      `Excellent choice! I'd recommend our Pinot Grigio — it pairs beautifully with seafood. Are you ready to order, or would you like a few more minutes to look at the menu?` + E(8,7,7,"Good! Try saying 'Could I have...' instead of 'Can I have...' for formal dining.","","") + R("I'd like the salmon please","We need a few more minutes","Do you have any vegetarian options?"),
+      `Of course! We have several vegetarian options. The mushroom risotto is very popular, and we also have a grilled vegetable platter and a spinach and ricotta ravioli. Would any of those interest you?` + E(7,8,7,"The word 'vegetarian' is ve-juh-TAIR-ee-un. Great vocabulary!","","") + R("The ravioli sounds perfect","Is the risotto gluten-free?","Can I customize the vegetable platter?"),
+      `The ravioli is an excellent choice! How would you like your meal cooked — our chef can adjust the spice level. Also, would you like to start with an appetizer? Our bruschetta and Caesar salad are house favorites.` + E(8,7,8,"Remember 'bruschetta' is pronounced brew-SKET-uh in Italian.","","") + R("A Caesar salad to start please","No appetizer, just the main course","What portion sizes are they?"),
+      `I'll put that order in right away! Your salad should be out in about 5 minutes, and the main course in about 15. In the meantime, can I bring you some complimentary bread and olive oil?` + E(8,8,7,"Wonderful! Very polite and clear communication.","","") + R("Yes please, that sounds lovely","Thank you, we'll wait","Could you also bring some butter?"),
+      `Here's your main course — the ravioli with our homemade marinara sauce. Is there anything else you'd need? Perhaps some freshly grated Parmesan on top?` + E(7,8,8,"Great job! Your dining vocabulary is impressive.","","") + R("Yes please, some Parmesan","This looks amazing, thank you","Could we see the dessert menu later?"),
+      `Of course! I'll bring the dessert menu after your main course. Enjoy your meal! And just flag me down whenever you're ready for the bill.` + E(8,8,8,"Excellent dining conversation! Very natural and confident.","","") + R("Thank you, this is delicious","Can we split the bill?","Do you accept credit cards?"),
+    ],
+    travel: [
+      `Good afternoon and welcome to the Grand Harbor Hotel! I hope you had a pleasant journey. Do you have a reservation with us?` + R("Yes, under the name...","I'd like to book a room","I booked online, here's my confirmation"),
+      `I found your reservation. You'll be staying with us for 3 nights in a deluxe room with an ocean view. Here's your key card — you're in room 512 on the fifth floor. Breakfast is served from 7 to 10 AM. Is there anything you'd like to know about the hotel?` + E(7,7,7,"The word 'reservation' has stress on the third syllable: re-zer-VAY-shun.","","") + R("Is breakfast included?","What time is check-out?","Do you have a gym or pool?"),
+      `Yes, breakfast is included in your rate! We serve it in the restaurant on the ground floor. We also have a rooftop pool open from 8 AM to 9 PM, and a fitness center that's open 24 hours. Would you like me to arrange anything special during your stay?` + E(8,7,7,"Good! 'Ground floor' is more common in British English; Americans often say 'first floor'.","","") + R("Can you recommend some local attractions?","I'd like to arrange airport transfer","Is there laundry service?"),
+      `Absolutely! There are several great attractions nearby. The old town is just a 10-minute walk — it has wonderful shops and restaurants. The famous lighthouse is about 20 minutes by taxi. We can also arrange guided tours if you're interested. Would you like a map?` + E(7,8,7,"Try using 'How far is...' to ask about distances naturally.","","") + R("A map would be great, thanks","Can you book a tour for tomorrow?","What's the best way to get around?"),
+      `Here's a map with all the major attractions marked. I'd recommend the hop-on hop-off bus — it stops right outside our hotel every 30 minutes. For the tour, we have a half-day city tour at $45 and a full-day coastal tour at $80. Which sounds more interesting?` + E(8,8,7,"'Hop-on hop-off' is a common travel term. Good to know!","","") + R("The half-day city tour sounds good","Is the coastal tour worth it?","Can I decide tomorrow morning?"),
+      `Of course, you can decide tomorrow! Just let the front desk know before 8 AM. By the way, we have a complimentary welcome cocktail for you at our bar tonight between 6 and 8 PM. Would you like me to reserve a spot?` + E(8,7,8,"Great travel vocabulary! 'Complimentary' means free of charge.","","") + R("That sounds wonderful, yes please","What time does the bar close?","Is there a restaurant you'd recommend for dinner?"),
+      `I'd highly recommend Seaside Grill — it's a 5-minute walk and has the freshest seafood in town. I can make a reservation for you. What time would you prefer and how many guests?` + E(7,8,8,"Excellent! Your travel English is very practical and clear.","","") + R("A table for two at 7 PM please","Do they have a dress code?","Can you write down the directions?"),
+    ],
+    shop: [
+      `Welcome to Bright Mall! Is there anything specific you're looking for today, or are you just browsing? We have a big sale going on this week — up to 40% off on selected items!` + R("I'm looking for a winter jacket","Just browsing, thanks","What brands are on sale?"),
+      `We have a great selection of winter jackets! What size are you looking for? And do you have a preference for color or style? We have puffy down jackets, wool coats, and waterproof parkas.` + E(7,7,7,"Good! 'I'm looking for' is more natural than 'I want to buy'.","","") + R("I'm a medium, something in black","I prefer wool coats","What's the most popular style?"),
+      `Our black wool coats are very popular this season. Here, let me show you a few options. This one is pure wool, very warm, and it's currently 30% off — originally $200, now just $140. Would you like to try it on?` + E(8,7,7,"'Try it on' means to test clothing. 'Try on' is the phrasal verb.","","") + R("Yes, where's the fitting room?","Do you have this in other colors?","That's still a bit expensive"),
+      `The fitting rooms are right over there. Take your time! If you need a different size, just let me know. We also have this in navy blue and charcoal grey.` + E(7,8,7,"The word 'charcoal' is pronounced CHAR-kohl, not char-COAL.","","") + R("It fits well but it's a bit tight","Do you have a size larger?","The navy blue is nice too"),
+      `Let me grab you a large. Here you go! This one should give you a more comfortable fit. How does it feel? You can also check yourself in the full-length mirror over there.` + E(8,7,8,"Great shopping vocabulary! 'It fits well' is perfect.","","") + R("This one is perfect!","I like it but can I get a better price?","Let me think about it"),
+      `I'm glad you like it! Actually, if you sign up for our membership card today, you'll get an extra 10% off, making it just $126. Plus, you'll earn points on every purchase. Would you like to sign up?` + E(7,8,7,"'Can I get a discount?' is a natural way to negotiate.","","") + R("Sure, sign me up!","That's a good deal, I'll take it","Do you accept credit cards?"),
+      `Wonderful! Here's your membership card. Your total today is $126. Would you like to pay by cash or card? We also accept mobile payment like WeChat Pay and Alipay.` + E(8,8,8,"Excellent shopping skills! Very natural conversation.","","") + R("I'll pay by card","Do you offer gift wrapping?","Can I return it if it doesn't work out?"),
+      `Of course! We have a 30-day return policy — just bring the receipt and tags. Here's your bag. Thank you for shopping with us! Enjoy your new coat and don't hesitate to come back if you need anything.` + E(8,8,8,"Perfect! You handled the entire shopping experience confidently.","","") + R("Thank you so much!","I'll definitely come back","Have a nice day!"),
+    ],
+    doctor: [
+      `Good morning! I'm Dr. Wilson. Please have a seat. What brings you in today? Can you describe what you've been experiencing?` + R("I've had a bad headache for three days","My throat is really sore","I've been feeling dizzy lately"),
+      `I see, that sounds uncomfortable. Can you tell me more about the headache? Where exactly does it hurt — is it on one side, the front, or all over? And how would you rate the pain on a scale of 1 to 10?` + E(7,7,7,"Good description! 'I've had' is the correct tense for ongoing symptoms.","","") + R("It's mostly behind my eyes, about a 6","The pain comes and goes","It gets worse in the afternoon"),
+      `That's helpful information. Have you noticed anything that makes it better or worse? For example, does bright light bother you, or does lying down help? Also, have you been getting enough sleep lately?` + E(8,7,7,"'It hurts' is correct. You can also say 'I have pain in...' or 'I feel pain around...'.","","") + R("Bright light makes it worse","I haven't been sleeping well","I've been very stressed at work"),
+      `Stress and lack of sleep are very common causes of headaches. I'm going to check your blood pressure and do a quick eye exam. In the meantime, are you currently taking any medications or supplements?` + E(7,8,7,"Medical vocabulary tip: 'symptoms' means signs of illness. Very useful word!","","") + R("No, I'm not on any medication","I take vitamin D daily","I've been taking painkillers but they don't help"),
+      `Good to know. Your blood pressure is slightly elevated at 135/88, which could be contributing to the headaches. I'd recommend reducing caffeine and salt intake, getting at least 7 hours of sleep, and trying some relaxation techniques. Would you like me to prescribe something for the pain?` + E(8,7,8,"'Blood pressure' is an important medical term. Well done understanding it!","","") + R("Yes, please prescribe something","Are there any natural remedies?","Should I be worried about the blood pressure?"),
+      `Don't worry too much — slightly elevated blood pressure is common with stress. I'll prescribe ibuprofen for the headaches and recommend some lifestyle changes. If the headaches persist for more than two weeks, please come back for a follow-up. Do you have any other questions?` + E(7,8,7,"'Persist' means to continue. 'Follow-up' means a return visit. Great medical vocabulary!","","") + R("How often should I take the medicine?","Are there any side effects?","When should I schedule the follow-up?"),
+      `Take one tablet every 6 to 8 hours as needed, but no more than 3 per day. Possible side effects include mild stomach upset — take it with food to minimize that. Schedule a follow-up in 2 weeks if symptoms continue. Get well soon!` + E(8,8,8,"Excellent! You communicated your health concerns very clearly.","","") + R("Thank you, Doctor","Should I avoid any activities?","Can I get a doctor's note for work?"),
+    ],
+    rent: [
+      `Hi there! Welcome to City Living Real Estate. I'm Alex. I understand you're looking for an apartment. What area are you interested in, and what's your budget range?` + R("I'm looking near the city center","My budget is around $1500 a month","I need a two-bedroom apartment"),
+      `Great, we have several options in that range! There's a modern two-bedroom near the subway station for $1,450, and a slightly larger one with a balcony for $1,600. Both include one parking spot. When would you like to schedule a viewing?` + E(7,7,7,"'Budget range' is a useful phrase. You can also say 'I can afford up to...'","","") + R("Can I see both this weekend?","Is the $1,450 one furnished?","Are utilities included in the rent?"),
+      `The $1,450 apartment comes partially furnished — it has the major appliances like a fridge and washing machine, but no furniture. Utilities are separate, usually around $100-150 per month. We can visit both on Saturday morning. How does 10 AM sound?` + E(8,7,7,"'Furnished' means it comes with furniture. 'Unfurnished' means empty.","","") + R("10 AM works perfectly","What about internet and cable?","How long is the lease?"),
+      `The standard lease is one year, but we can negotiate a 6-month term with a slightly higher rent. Internet and cable are your responsibility, but the building has fiber optic available. Here we are at the first apartment — come on in! What do you think of the living room?` + E(7,8,7,"'Lease' means rental contract. Good real estate vocabulary!","","") + R("It's quite spacious, I like it","The natural light is great","Is there enough closet space?"),
+      `Glad you like it! The master bedroom has a walk-in closet, and there's an additional storage unit in the basement. The kitchen was renovated last year with new countertops and cabinets. Would you like to see the second bedroom?` + E(8,7,8,"'Walk-in closet' means a closet large enough to walk into. Useful home vocabulary!","","") + R("Yes, let's see the bedrooms","What floor is this on?","How's the neighborhood safety?"),
+      `This is on the 8th floor with a great view. The neighborhood is very safe — there's 24-hour security and cameras in the building. The subway is just a 3-minute walk, and there's a supermarket on the ground floor. So, what's your impression? Would you like to see the other apartment too?` + E(8,8,7,"Great questions! Asking about safety shows practical thinking.","","") + R("I think I prefer this one","Yes, let's compare with the other","Can we negotiate the price a bit?"),
+      `I understand. Let me talk to the landlord — I think we might be able to bring it down to $1,400 if you sign a 12-month lease. You'd also need a one-month security deposit. Would you like to proceed with the application?` + E(7,8,8,"'Security deposit' is money held by the landlord as protection. Key rental term!","","") + R("$1,400 sounds fair, let's do it","What documents do I need?","When can I move in?"),
+      `Excellent! You'll need your ID, proof of income, and a reference from your current or previous landlord. Once approved, you can move in as early as the first of next month. I'll email you the application form today. Congratulations on finding your new home!` + E(8,8,8,"Outstanding! You handled the entire rental process very professionally.","","") + R("Thank you so much for your help!","I'll get the documents ready","Looking forward to moving in!"),
+    ],
+    phone: [
+      `Thank you for calling TechSupport Plus. My name is Rachel. How may I help you today?` + R("I have a problem with my order","I'd like to request a refund","My internet has been very slow"),
+      `I'm sorry to hear that. I'd be happy to help you with that. Could you please provide me with your order number or account number so I can look into this for you?` + E(7,7,7,"'I have a problem with...' is a clear way to start a complaint. Well done!","","") + R("My order number is 78543","I don't remember, can you look it up by email?","Let me find it... just a moment"),
+      `No problem, I found your account. I can see your order was placed on February 15th and was supposed to arrive within 5 business days. It looks like there was a shipping delay. I apologize for the inconvenience. Would you like me to track the current status?` + E(8,7,7,"'Business days' means working days (Monday to Friday). Important customer service term!","","") + R("Yes, please check the status","I'd rather just cancel the order","Can you expedite the shipping?"),
+      `I've tracked your package and it's currently at the local distribution center. It should be delivered within the next 2 days. As an apology for the delay, I can offer you a 15% discount on your next purchase. Would that be acceptable?` + E(7,8,7,"'Expedite' means to speed up. 'I'd like to expedite my order' is very professional.","","") + R("That would be great, thank you","Can I get free shipping instead?","What if it doesn't arrive in 2 days?"),
+      `If it doesn't arrive by Friday, please call us back and we'll issue a full refund immediately — no questions asked. I'll also add a note to your account so any agent can assist you. Is there anything else I can help you with?` + E(8,7,8,"'No questions asked' means unconditional. Great customer service phrase to know!","","") + R("Actually, I have another question","No, that covers everything","Can I speak to a supervisor?"),
+      `Of course! What's your question? I'm here to help with anything — product inquiries, returns, technical support, or billing questions.` + E(8,8,7,"You're handling this phone conversation very confidently!","","") + R("How do I return a defective product?","Can I change my shipping address?","What's your warranty policy?"),
+      `For returns, you can initiate the process online or I can email you a prepaid return label right now. Once we receive the item, we'll process the refund within 3-5 business days. Our warranty covers manufacturing defects for one year from the purchase date. Would you like me to send that return label?` + E(7,8,8,"Excellent phone communication! Clear, polite, and to the point.","","") + R("Yes, please email the return label","That's very helpful, thank you","One more question about billing"),
+    ],
+    party: [
+      `Hey! Welcome to the party! I don't think we've met before — I'm Jamie, a friend of the host. And you are...?` + R("Hi, I'm... nice to meet you!","Hello! I'm a colleague of the host","Hey Jamie! I'm new to the neighborhood"),
+      `Nice to meet you! So how do you know Sarah? She always throws the best parties. Have you been to one before? The music is great tonight!` + E(7,7,7,"'Nice to meet you' is perfect for first introductions. Natural and friendly!","","") + R("We work together at the same company","We met through a mutual friend","This is actually my first time here"),
+      `Oh, that's cool! So what do you do for work? I'm in marketing myself — always busy but I love the creative side of it. How about you?` + E(8,7,7,"When talking about your job, say 'I work in...' or 'I'm a...' Keep it conversational!","","") + R("I'm a software engineer","I work in education","I'm between jobs right now, actually"),
+      `That's awesome! Tech is such a fascinating field these days. Do you enjoy it? I've always been curious about how apps are made. What got you interested in that?` + E(7,8,7,"'What do you do?' is the most common way to ask about someone's job.","","") + R("I've always loved technology since I was a kid","The problem-solving aspect is what I enjoy most","It can be stressful but very rewarding"),
+      `I can totally relate to that! Hey, have you tried the food yet? Sarah made her famous guacamole and there's an amazing cheese board over there. Can I get you a drink while we're chatting?` + E(8,7,8,"Great! Small talk about food and drinks is a natural party conversation topic.","","") + R("Sure, what are they serving?","I'd love a glass of wine","The food looks incredible!"),
+      `There's beer, wine, cocktails — I'd recommend the mojitos, they're really refreshing. So, besides work, what do you like to do for fun? Any hobbies or interests?` + E(7,8,7,"Talking about hobbies is a great way to deepen conversation. Use 'I'm into...' or 'I enjoy...'","","") + R("I'm really into photography","I love hiking and outdoor activities","I've been learning to play guitar"),
+      `Photography? That's so cool! Do you do it professionally or just for fun? I've been meaning to get a better camera myself. Maybe you could give me some recommendations sometime!` + E(8,8,8,"Wonderful social skills! You're keeping the conversation flowing naturally.","","") + R("Just a hobby, but I'd love to go pro","Sure, I'd be happy to help!","We should go on a photo walk sometime"),
+      `That sounds like a plan! Here, let me give you my number so we can keep in touch. It's been really great meeting you tonight! Maybe we can grab coffee sometime and talk more about photography.` + E(8,8,8,"Excellent! You made a genuine connection at the party. Social English mastered!","","") + R("I'd love that! Great meeting you too","Here's my number","Let's definitely do that!"),
+    ],
+    business: [
+      `Good morning, everyone. Thank you for taking the time to join this meeting. Let's get started with the agenda. The main topic today is our Q2 marketing strategy. Would you like to share your thoughts first?` + R("Thank you, I've prepared some ideas","Sure, I'd like to discuss the budget first","Can we start with a quick overview of Q1 results?"),
+      `That's a great starting point. Our Q1 results showed a 15% increase in online engagement, but conversion rates were below target. We need to address that gap in Q2. What strategies do you think would help improve conversions?` + E(7,7,7,"'Conversion rate' means turning visitors into customers. Key business term!","","") + R("I suggest we focus on email marketing","We could try targeted social media ads","Maybe we need to improve the landing page"),
+      `Interesting proposal! Social media ads have been effective for similar companies. What kind of budget are you thinking for this initiative? And do you have a specific timeline in mind?` + E(8,7,7,"Using 'I suggest...' and 'I propose...' are professional ways to present ideas.","","") + R("I'm thinking about $50,000 for the quarter","We should start testing within two weeks","Let me prepare a detailed budget proposal"),
+      `That's a reasonable budget. I think we should allocate it across multiple channels — perhaps 40% on social media, 30% on email campaigns, and 30% on content marketing. What's your take on this distribution?` + E(7,8,7,"'What's your take on this?' means 'What's your opinion?' Very natural business English.","","") + R("That sounds like a balanced approach","I'd shift more towards social media","Shouldn't we reserve some for A/B testing?"),
+      `Good point about A/B testing! Data-driven decisions are crucial. Let's earmark 10% of the budget for testing and optimization. Now, regarding the timeline — can your team have the first campaign ready by March 15th?` + E(8,8,7,"'Earmark' means to set aside for a specific purpose. Excellent business vocabulary!","","") + R("March 15th is achievable","We might need until the end of March","I'll need to check with my team"),
+      `Understood. Let's set March 20th as the launch date to give everyone enough buffer time. I'd also like to set up weekly progress meetings. Can we schedule those for every Monday at 10 AM?` + E(8,7,8,"Very professional! Using specific dates and action items is excellent meeting behavior.","","") + R("Monday 10 AM works for our team","Could we do Tuesday instead?","Should we use a project management tool?"),
+      `Great suggestion about the project management tool! I'll set up a shared workspace on Monday. Let me summarize the action items: campaign launch by March 20th, weekly check-ins, $50K budget across three channels with 10% for testing. Does everyone agree? Any final questions?` + E(7,8,8,"Excellent meeting skills! Clear communication and action-oriented discussion.","","") + R("That covers everything, thank you","I'll send the detailed plan by Friday","Looking forward to the results!"),
+    ],
+    interview: [
+      `Good morning! Thank you for coming in today. I'm Sarah from the HR department. Please, have a seat and make yourself comfortable. Could you start by telling me a little about yourself and what brought you to apply for this position?` + R("Thank you. I'm a software engineer with 5 years of experience","I'm glad to be here. Let me give you a brief overview of my background","Sure! I've been passionate about this field since university"),
+      `That's a great background! I can see you have relevant experience. Could you tell me about a challenging project you worked on and how you handled it? I'm particularly interested in how you overcame obstacles.` + E(7,8,7,"When answering, use the STAR method: Situation, Task, Action, Result. Very effective!","","") + R("In my last role, I led a team that...","One major challenge was when our system crashed before a deadline","I once had to completely redesign an app in two weeks"),
+      `Impressive! That shows great problem-solving skills. Now, how would you describe your working style? Do you prefer working independently or as part of a team? And how do you handle tight deadlines?` + E(8,7,7,"'Problem-solving skills' is a key phrase in interviews. Also good: 'analytical skills', 'leadership skills'.","","") + R("I'm flexible — I enjoy both team and solo work","I thrive under pressure and use to-do lists","I'm very collaborative but can also work independently"),
+      `That's exactly what we're looking for! This role requires both collaboration and independent initiative. Can you give me an example of a time when you had a disagreement with a colleague and how you resolved it?` + E(7,8,8,"Great answer! 'I thrive under pressure' is an excellent interview phrase.","","") + R("I had a situation where my colleague and I disagreed on...","I always try to listen first and find common ground","Once, we had conflicting ideas about a project direction"),
+      `Thank you for sharing that — it really shows your emotional intelligence. Now, where do you see yourself in five years? What are your long-term career goals?` + E(8,7,7,"'Emotional intelligence' is highly valued. Good phrases: 'I resolved the conflict by...'","","") + R("I hope to grow into a leadership role","I want to become an expert in my field","I'd love to take on more strategic responsibilities"),
+      `Those are ambitious and realistic goals. Let me tell you a bit more about the role and our company culture. We value innovation, work-life balance, and continuous learning. Do you have any questions for me about the position or the company?` + E(8,8,7,"Always prepare 2-3 questions for the interviewer. It shows genuine interest!","","") + R("What does a typical day look like here?","What opportunities are there for professional development?","How would you describe the team I'd be working with?"),
+      `Great questions! The team is collaborative and diverse — about 12 people from various backgrounds. We offer mentorship programs, conference budgets, and internal training. The day-to-day involves a mix of project work and innovation time. Well, I'm very impressed with your interview! We'll be in touch within a week.` + E(8,8,8,"Outstanding interview! Confident, articulate, and well-prepared throughout.","","") + R("Thank you so much for this opportunity","I'm very excited about this role","I look forward to hearing from you"),
+    ],
+    debate: [
+      `Today's topic for discussion: "Should social media have age restrictions for users under 16?" I'll take the position that restrictions are necessary. What's your view on this?` + R("I think restrictions are too extreme","I agree, young people need protection","It depends on the type of platform"),
+      `Interesting perspective! You raise a valid point. However, research shows that excessive social media use among young teens is linked to increased anxiety and depression. Don't you think protecting their mental health should be a priority?` + E(7,7,7,"Good! Use phrases like 'I believe that...' and 'In my opinion...' to state your position clearly.","","") + R("But banning them won't solve the problem","Parents should decide, not the government","Education about safe use is more effective"),
+      `That's a fair argument — education is certainly important. But consider this: many parents lack the technical knowledge to monitor their children's online activity effectively. Wouldn't a regulatory framework provide a safety net that education alone cannot?` + E(8,7,7,"'On the other hand...' and 'However...' are great for presenting counterarguments.","","") + R("Regulations are hard to enforce online","Then we should educate both parents and children","A combination of both approaches might work best"),
+      `You make an excellent point about enforcement — that's a real challenge. But isn't that true of all regulations? We have speed limits even though people break them. The existence of a rule still reduces harmful behavior overall. What's your counter to that?` + E(7,8,8,"Great debating! You're engaging with the arguments directly rather than changing the topic.","","") + R("Speed limits are easier to enforce than age verification","The comparison isn't quite fair because...","You have a point, but the cost of enforcement is too high"),
+      `I appreciate that nuanced response. Let's look at it from another angle — companies like TikTok and Instagram profit from young users. Shouldn't there be some accountability for the platforms themselves?` + E(8,8,7,"'From another angle' means considering a different perspective. Excellent debate vocabulary!","","") + R("Absolutely, platforms should take more responsibility","They should be required to have better safety features","Corporate self-regulation hasn't worked so far"),
+      `Exactly! And this is where government regulation comes in. If platforms won't self-regulate, external oversight becomes necessary. But I see your point that blanket bans may be too blunt. Perhaps a middle ground — verified accounts, parental controls, and content filtering — would be more practical?` + E(8,7,8,"You're building strong arguments! 'Middle ground' means compromise. Key debate concept!","","") + R("Yes, a balanced approach is more realistic","I think that's something we can both agree on","The key is making the controls actually effective"),
+      `Well debated! I think we've found some common ground — protection is necessary, but the method matters. Both regulation and education have roles to play. Thank you for this thoughtful discussion — you presented your arguments very clearly and backed them up with logic.` + E(8,8,8,"Excellent debate! You showed critical thinking, clear reasoning, and respectful disagreement.","","") + R("Thank you, this was a great discussion","I learned a lot from your perspective too","Can we debate another topic next time?"),
+    ],
+  };
+  
+  const bank = demoBank[sc?.id] || demoBank.daily;
+  if (turn === 0) return bank[0];
+  if (!userMsg) return bank[0];
+  const idx = Math.min(turn, bank.length - 1);
+  return bank[idx] || `That's a great point! I'd love to hear more about your thoughts on this. Could you elaborate a bit?` + E(6+Math.floor(Math.random()*3),6+Math.floor(Math.random()*3),6+Math.floor(Math.random()*3),"Keep practicing natural rhythm and intonation.","","") + R("Sure, let me explain","I think so too","Can we move to a different topic?");
+}
+
+// ===== MESSAGE UI =====
+function addMsgBubble(role, text, evalData, replies) {
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = `msg ${role === 'hint' ? 'ai' : role}`;
+  
+  let html = '';
+  if (role === 'hint') {
+    html = `<div class="bubble" style="background:linear-gradient(135deg,#1a1a2e,#16213e);border-color:var(--yellow)"><span style="color:var(--yellow)">💡 表達建議</span><br>${escHtml(text)}</div>`;
+  } else {
+    html = `<div class="bubble">${escHtml(text)}</div>`;
+  }
+  
+  if (role === 'ai') {
+    html += `<div class="meta">
+      <button class="play-btn" data-speak>🔊 播放</button>
+      <button class="translate-btn" data-translate>🌐 翻譯</button>
+      <button class="collect-btn" data-collect>📌 收藏</button>
+    </div>`;
+    html += `<div class="translation-text" data-trans-text></div>`;
+  }
+  
+  if (evalData && role === 'ai') {
+    const avg = Math.round((evalData.grammar + evalData.vocabulary + evalData.fluency) / 3);
+    const cls = avg >= 8 ? 'good' : avg >= 6 ? 'ok' : 'poor';
+    const stars = avg >= 8 ? '⭐' : avg >= 6 ? '👍' : '📝';
+    html += `<div class="score-badge ${cls}">${stars} 語法${evalData.grammar} 詞彙${evalData.vocabulary} 流暢${evalData.fluency}</div>`;
+    if (evalData.correction) {
+      html += `<div class="correction"><strong>✏️ 建議修正：</strong><br><span class="right">${escHtml(evalData.correction)}</span>${evalData.explanation ? `<br><small style="color:var(--text3)">${escHtml(evalData.explanation)}</small>` : ''}</div>`;
+    }
+    if (evalData.pronunciation_hint) {
+      html += `<div class="correction"><strong>🗣️ 發音提示：</strong> ${escHtml(evalData.pronunciation_hint)}</div>`;
+    }
+  }
+  
+  div.innerHTML = html;
+  if (role === 'ai' || role === 'hint') div._speakText = text;
+  container.appendChild(div);
+  
+  // Quick reply chips
+  if (replies && replies.length > 0) {
+    const chipDiv = document.createElement('div');
+    chipDiv.className = 'quick-replies';
+    chipDiv.innerHTML = replies.map(r => `<div class="quick-chip">${escHtml(r)}</div>`).join('');
+    container.appendChild(chipDiv);
+  }
+  
+  // Hint button after every AI message
+  if (role === 'ai' && state.sessionMsgs.filter(m=>m.role==='user').length > 0) {
+    const hintDiv = document.createElement('div');
+    hintDiv.className = 'hint-row';
+    hintDiv.innerHTML = '<button class="hint-btn">💡 不知道怎麼回？點我提示</button>';
+    container.appendChild(hintDiv);
+  }
+  
+  container.scrollTop = container.scrollHeight;
+  
+  // Auto-play
+  if (role === 'ai' && state.autoPlay) {
+    setTimeout(() => {
+      const playBtn = div.querySelector('[data-speak]');
+      if (playBtn) speak(playBtn, text);
+    }, 300);
+  }
+}
+
+function showTyping() {
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'typing'; div.id = 'typingIndicator';
+  div.innerHTML = '<span></span><span></span><span></span>';
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+function removeTyping() { document.getElementById('typingIndicator')?.remove(); }
+
+// ===== TRANSLATION =====
+async function toggleTranslation(btn) {
+  const msgDiv = btn.closest('.msg');
+  const transDiv = msgDiv.querySelector('[data-trans-text]');
+  if (!transDiv) return;
+  
+  if (transDiv.classList.contains('show')) {
+    transDiv.classList.remove('show');
+    btn.classList.remove('active');
+    return;
+  }
+  
+  btn.classList.add('active');
+  
+  if (transDiv.textContent) {
+    transDiv.classList.add('show');
+    return;
+  }
+  
+  // Get translation via AI
+  const text = msgDiv._speakText;
+  if (!text) return;
+  
+  transDiv.textContent = '翻譯中...';
+  transDiv.classList.add('show');
+  
+  try {
+    if (state.apiKey && state.endpoint) {
+      const res = await fetch('https://ark.cn-beijing.volces.com/api/v3/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${state.apiKey}` },
+        body: JSON.stringify({
+          model: state.endpoint,
+          messages: [
+            { role: 'system', content: '你是翻譯助手。將以下英文翻譯成中文，只回覆翻譯結果，不加任何額外說明。' },
+            { role: 'user', content: text }
+          ],
+          temperature: 0.3, max_tokens: 300
+        })
+      });
+      const data = await res.json();
+      transDiv.textContent = data.choices[0].message.content;
+    } else {
+      transDiv.textContent = '（需設定 API Key 以使用翻譯功能）';
+    }
+  } catch(e) {
+    transDiv.textContent = '翻譯失敗';
+  }
+}
+
+// ===== WORD TAP (Vocabulary) =====
+function handleWordTap(e) {
+  const bubble = e.target.closest('.msg.ai .bubble');
+  if (!bubble) return;
+  
+  const sel = window.getSelection();
+  if (!sel || sel.toString().trim().length < 2) return;
+  const word = sel.toString().trim().split(/\s+/)[0].replace(/[^a-zA-Z'-]/g, '');
+  if (word.length < 2) return;
+  
+  state.popupWord = { word, context: bubble.textContent.substring(0, 100) };
+  
+  const popup = document.getElementById('wordPopup');
+  const rect = bubble.getBoundingClientRect();
+  popup.style.left = Math.min(rect.left, window.innerWidth - 270) + 'px';
+  popup.style.top = Math.max(10, rect.top - 120) + 'px';
+  document.getElementById('wordPopupText').textContent = word;
+  document.getElementById('wordPopupDef').textContent = '選取的單字，可加入單字本複習';
+  popup.style.display = 'block';
+  
+  // Try to get definition
+  if (state.apiKey && state.endpoint) {
+    fetch('https://ark.cn-beijing.volces.com/api/v3/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${state.apiKey}` },
+      body: JSON.stringify({
+        model: state.endpoint,
+        messages: [{ role: 'user', content: `Define "${word}" briefly in Chinese (1 line, include part of speech). Format: [詞性] 中文解釋` }],
+        temperature: 0.3, max_tokens: 60
+      })
+    }).then(r => r.json()).then(d => {
+      document.getElementById('wordPopupDef').textContent = d.choices[0].message.content;
+    }).catch(() => {});
+  }
+}
+
+function saveWordFromPopup() {
+  if (!state.popupWord) return;
+  const vocab = getVocab();
+  const def = document.getElementById('wordPopupDef').textContent;
+  vocab.push({
+    word: state.popupWord.word,
+    meaning: def,
+    context: state.popupWord.context,
+    date: new Date().toISOString()
+  });
+  localStorage.setItem('sm_vocab', JSON.stringify(vocab));
+  closeWordPopup();
+}
+
+function closeWordPopup() {
+  document.getElementById('wordPopup').style.display = 'none';
+  state.popupWord = null;
+}
+
+// ===== VOCABULARY & SENTENCES STORAGE =====
+function getVocab() { return JSON.parse(localStorage.getItem('sm_vocab') || '[]'); }
+function getSentences() { return JSON.parse(localStorage.getItem('sm_sentences') || '[]'); }
+function getHistory() { return JSON.parse(localStorage.getItem('sm_history') || '[]'); }
+
+function collectSentence(btn) {
+  const msgDiv = btn.closest('.msg');
+  const text = msgDiv._speakText;
+  if (!text) return;
+  const sentences = getSentences();
+  if (sentences.some(s => s.en === text)) { btn.textContent = '✅ 已收藏'; return; }
+  sentences.push({ en: text, scene: state.currentScenario?.name || '', date: new Date().toISOString() });
+  localStorage.setItem('sm_sentences', JSON.stringify(sentences));
+  btn.textContent = '✅ 已收藏';
+  setTimeout(() => { btn.textContent = '📌 收藏'; }, 2000);
+}
+
+// ===== VOCAB SCREEN =====
+function renderVocabScreen() {
+  const vocab = getVocab();
+  const sentences = getSentences();
+  document.getElementById('vocabCount').textContent = `${vocab.length} 個單字 · ${sentences.length} 個句子`;
+  
+  const body = document.getElementById('vocabBody');
+  
+  if (vocab.length === 0 && sentences.length === 0) {
+    body.innerHTML = `<div class="vocab-empty"><div class="big-icon">📖</div><p>還沒有收藏<br>在對話中選取單字或點擊📌收藏句子</p></div>`;
+    return;
+  }
+  
+  let html = `<div class="vocab-tabs">
+    <div class="vocab-tab active" onclick="showVocabTab('words',this)">📚 單字 (${vocab.length})</div>
+    <div class="vocab-tab" onclick="showVocabTab('sentences',this)">📝 句子 (${sentences.length})</div>
+  </div>`;
+  
+  html += `<div id="vocabWords">`;
+  vocab.slice().reverse().forEach((v, i) => {
+    html += `<div class="vocab-card">
+      <div class="word">${escHtml(v.word)}</div>
+      <div class="meaning">${escHtml(v.meaning)}</div>
+      <div class="context">"${escHtml(v.context)}..."</div>
+      <div class="card-actions">
+        <button onclick="removeVocab(${vocab.length-1-i})">🗑 刪除</button>
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  
+  html += `<div id="vocabSentences" style="display:none">`;
+  sentences.slice().reverse().forEach((s, i) => {
+    html += `<div class="sentence-card">
+      <div class="en">${escHtml(s.en)}</div>
+      <div class="note">${s.scene} · ${new Date(s.date).toLocaleDateString()}</div>
+      <div class="card-actions">
+        <button onclick="removeSentence(${sentences.length-1-i})">🗑 刪除</button>
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  
+  body.innerHTML = html;
+}
+
+function showVocabTab(tab, el) {
+  document.querySelectorAll('.vocab-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('vocabWords').style.display = tab === 'words' ? 'block' : 'none';
+  document.getElementById('vocabSentences').style.display = tab === 'sentences' ? 'block' : 'none';
+}
+
+function removeVocab(idx) {
+  const vocab = getVocab();
+  vocab.splice(idx, 1);
+  localStorage.setItem('sm_vocab', JSON.stringify(vocab));
+  renderVocabScreen();
+}
+function removeSentence(idx) {
+  const sentences = getSentences();
+  sentences.splice(idx, 1);
+  localStorage.setItem('sm_sentences', JSON.stringify(sentences));
+  renderVocabScreen();
+}
+
+// ===== HISTORY SCREEN =====
+function renderHistoryScreen() {
+  const history = getHistory();
+  const body = document.getElementById('historyBody');
+  
+  if (history.length === 0) {
+    body.innerHTML = `<div class="vocab-empty"><div class="big-icon">📋</div><p>還沒有練習記錄<br>完成一次對話練習後會自動保存</p></div>`;
+    return;
+  }
+  
+  body.innerHTML = history.slice().reverse().map(h => {
+    const scoreColor = h.score >= 80 ? 'var(--green)' : h.score >= 60 ? 'var(--accent)' : 'var(--orange)';
+    return `<div class="history-card">
+      <div class="h-top">
+        <div class="h-scene">${h.icon} ${h.scene}</div>
+        <div class="h-score" style="color:${scoreColor}">${h.score}分</div>
+      </div>
+      <div class="h-bottom">
+        <span>${h.rounds} 回合</span>
+        <span>${new Date(h.date).toLocaleDateString()} ${new Date(h.date).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ===== AUTOPLAY TOGGLE =====
+function toggleAutoplay() {
+  state.autoPlay = !state.autoPlay;
+  localStorage.setItem('sm_autoPlay', state.autoPlay);
+  document.getElementById('autoplayBtn').classList.toggle('on', state.autoPlay);
+}
+
+// ===== SEND TEXT =====
+function sendText() {
+  const input = document.getElementById('textInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  input.style.height = 'auto';
+  document.getElementById('sendBtn').disabled = true;
+  // Remove old quick replies and hint buttons
+  document.querySelectorAll('.quick-replies, .hint-row').forEach(el => el.remove());
+  callAI(text);
+}
+
+// ===== SPEECH RECOGNITION =====
+function setupSpeechRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return;
+  const recognition = new SR();
+  recognition.lang = 'en-US';
+  recognition.interimResults = true;
+  recognition.continuous = true;
+  recognition.maxAlternatives = 1;
+  
+  recognition.onresult = (e) => {
+    let finalT = '', interimT = '';
+    for (let i = 0; i < e.results.length; i++) {
+      if (e.results[i].isFinal) finalT += e.results[i][0].transcript;
+      else interimT += e.results[i][0].transcript;
+    }
+    document.getElementById('textInput').value = finalT + interimT;
+    document.getElementById('sendBtn').disabled = !(finalT + interimT).trim();
+  };
+  
+  recognition.onend = () => {
+    if (state.isRecording) { try { recognition.start(); } catch(e) {} return; }
+    const btn = document.getElementById('micBtn');
+    btn.className = 'mic-btn idle'; btn.textContent = '🎤';
+    if (state.manualStop) {
+      state.manualStop = false;
+      const text = document.getElementById('textInput').value.trim();
+      if (text) sendText();
+    }
+  };
+  
+  recognition.onerror = (e) => {
+    if ((e.error === 'no-speech' || e.error === 'aborted') && state.isRecording) return;
+    state.isRecording = false;
+    const btn = document.getElementById('micBtn');
+    btn.className = 'mic-btn idle'; btn.textContent = '🎤';
+    if (e.error === 'not-allowed') alert('請允許麥克風權限');
+  };
+  
+  state.recognition = recognition;
+}
+
+function toggleMic() {
+  if (!state.recognition) { alert('此瀏覽器不支援語音識別，請使用 Edge'); return; }
+  const btn = document.getElementById('micBtn');
+  if (state.isRecording) {
+    state.manualStop = true;
+    state.isRecording = false;
+    state.recognition.stop();
+    btn.className = 'mic-btn idle'; btn.textContent = '🎤';
+  } else {
+    document.getElementById('textInput').value = '';
+    document.querySelectorAll('.quick-replies, .hint-row').forEach(el => el.remove());
+    state.recognition.start();
+    state.isRecording = true;
+    state.manualStop = false;
+    btn.className = 'mic-btn recording'; btn.textContent = '⏹';
+  }
+}
+
+// ===== TEXT TO SPEECH =====
+let currentAudio = null;
+let voicesReady = false;
+let cachedEnVoice = null;
+
+function initVoices() {
+  const voices = speechSynthesis.getVoices();
+  if (voices.length) {
+    voicesReady = true;
+    cachedEnVoice = voices.find(v => v.lang === 'en-US' && v.name.includes('Google'))
+      || voices.find(v => v.lang === 'en-US')
+      || voices.find(v => v.lang.startsWith('en'));
+  }
+}
+initVoices();
+speechSynthesis.onvoiceschanged = initVoices;
+
+function speak(btn, text) {
+  const cleaned = text.replace(/<!--.*?-->/gs, '').replace(/\\n/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return;
+  if (currentAudio && !currentAudio.paused) { currentAudio.pause(); currentAudio = null; btn.innerHTML = '🔊 播放'; return; }
+  if (speechSynthesis.speaking) { speechSynthesis.cancel(); btn.innerHTML = '🔊 播放'; return; }
+  
+  if (state.ttsAppId && state.ttsToken) {
+    volcengineTTS(btn, cleaned);
+  } else {
+    doSpeechSynthesis(btn, cleaned);
+  }
+}
+
+const ttsCache = new Map();
+async function volcengineTTS(btn, text) {
+  const cacheKey = text + '|' + state.ttsVoice;
+  if (ttsCache.has(cacheKey)) { playBase64(btn, ttsCache.get(cacheKey)); return; }
+  btn.textContent = '⏳ 合成中...';
+  try {
+    const res = await fetch('https://openspeech.bytedance.com/api/v1/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer;' + state.ttsToken },
+      body: JSON.stringify({
+        app: { appid: state.ttsAppId, token: 'access_token', cluster: 'volcano_tts' },
+        user: { uid: 'speakmate' },
+        audio: { voice_type: state.ttsVoice, encoding: 'mp3', speed_ratio: state.speechRate, volume_ratio: 1.0, pitch_ratio: 1.0 },
+        request: { reqid: Math.random().toString(36).slice(2), text: text, text_type: 'plain', operation: 'query', with_frontend: 1, frontend_type: 'unitTson' }
+      })
+    });
+    const data = await res.json();
+    if (data.code === 3000 && data.data) {
+      ttsCache.set(cacheKey, data.data);
+      if (ttsCache.size > 50) ttsCache.delete(ttsCache.keys().next().value);
+      playBase64(btn, data.data);
+      return;
+    }
+    throw new Error('TTS error');
+  } catch(e) {
+    doSpeechSynthesis(btn, text);
+  }
+}
+
+function playBase64(btn, b64) {
+  const audio = new Audio('data:audio/mp3;base64,' + b64);
+  currentAudio = audio;
+  btn.textContent = '⏸ 播放中';
+  audio.onended = () => { btn.innerHTML = '🔊 播放'; currentAudio = null; };
+  audio.onerror = () => { btn.innerHTML = '🔊 播放'; currentAudio = null; };
+  audio.play().catch(() => { btn.innerHTML = '🔊 播放'; });
+}
+
+function doSpeechSynthesis(btn, text) {
+  if (!voicesReady) initVoices();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'en-US'; utter.rate = state.speechRate; utter.pitch = 1; utter.volume = 1;
+  if (cachedEnVoice) utter.voice = cachedEnVoice;
+  btn.textContent = '⏸ 播放中';
+  let timer = null;
+  utter.onstart = () => { timer = setInterval(() => { if (!speechSynthesis.speaking) { clearInterval(timer); return; } speechSynthesis.pause(); speechSynthesis.resume(); }, 5000); };
+  utter.onend = () => { clearInterval(timer); btn.innerHTML = '🔊 播放'; };
+  utter.onerror = () => { clearInterval(timer); btn.innerHTML = '🔊 播放'; };
+  setTimeout(() => { speechSynthesis.speak(utter); }, 50);
+}
+
+// ===== END SESSION & REPORT =====
+function endSession() {
+  if (state.sessionMsgs.length < 2) { goHome(); return; }
+  const evals = state.sessionMsgs.filter(m => m.eval).map(m => m.eval);
+  let grammar = 0, vocab = 0, fluency = 0, count = evals.length || 1;
+  evals.forEach(e => { grammar += e.grammar; vocab += e.vocabulary; fluency += e.fluency; });
+  if (evals.length === 0) { grammar = 7; vocab = 7; fluency = 7; } 
+  else { grammar = Math.round(grammar/count); vocab = Math.round(vocab/count); fluency = Math.round(fluency/count); }
+  
+  const overall = Math.round((grammar + vocab + fluency) / 3 * 10);
+  const confidence = Math.min(10, Math.round(state.sessionMsgs.filter(m=>m.role==='user').length * 1.5));
+  
+  // Save to history
+  const historyEntry = {
+    icon: state.currentScenario?.icon || '💬',
+    scene: state.currentScenario?.name || '對話',
+    score: overall,
+    rounds: state.sessionMsgs.filter(m=>m.role==='user').length,
+    date: new Date().toISOString(),
+    grammar, vocab, fluency
+  };
+  const history = getHistory();
+  history.push(historyEntry);
+  if (history.length > 100) history.splice(0, history.length - 100);
+  localStorage.setItem('sm_history', JSON.stringify(history));
+  
+  // Update stats
+  const today = new Date().toDateString();
+  if (state.stats.lastDate !== today) {
+    state.stats.days = (state.stats.lastDate && (new Date(today) - new Date(state.stats.lastDate)) <= 86400000*2) ? state.stats.days + 1 : 1;
+    state.stats.lastDate = today;
+  }
+  state.stats.sessions++;
+  state.stats.scores.push(overall);
+  if (state.stats.scores.length > 50) state.stats.scores = state.stats.scores.slice(-50);
+  localStorage.setItem('sm_stats', JSON.stringify(state.stats));
+  
+  const level = overall >= 85 ? ['Excellent! 🌟','var(--green)'] 
+    : overall >= 70 ? ['Good Job! 👍','var(--accent)'] 
+    : overall >= 50 ? ['Keep Going! 💪','var(--orange)'] 
+    : ['Needs Practice 📝','var(--red)'];
+  
+  const tips = [];
+  if (grammar < 7) tips.push('注意動詞時態一致性，建議多練習過去式和完成式。');
+  if (vocab < 7) tips.push('嘗試使用更多描述性詞彙，避免重複相同單詞。');
+  if (fluency < 7) tips.push('練習語句間的自然連接，多用連接詞。');
+  if (confidence < 6) tips.push('增加練習頻率，每天至少完成一個場景。');
+  if (tips.length === 0) tips.push('表現出色！嘗試更高難度的場景。', '嘗試使用更多慣用語和俚語。');
+  
+  const dims = [
+    { icon:'📝', name:'語法準確度', score:grammar, color:'var(--primary)' },
+    { icon:'📚', name:'詞彙豐富度', score:vocab, color:'var(--accent)' },
+    { icon:'🗣️', name:'表達流暢度', score:fluency, color:'var(--accent2)' },
+    { icon:'💪', name:'開口自信度', score:confidence, color:'var(--accent3)' },
+  ];
+
+  const circ = 2 * Math.PI * 68;
+  const offset = circ * (1 - overall / 100);
+
+  document.getElementById('reportBody').innerHTML = `
+    <div class="report-score-ring">
+      <div class="score-ring">
+        <svg width="160" height="160" viewBox="0 0 160 160">
+          <circle class="bg" cx="80" cy="80" r="68"/>
+          <circle class="fill" cx="80" cy="80" r="68" stroke="${level[1]}" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/>
+        </svg>
+        <div class="value"><div class="num" style="color:${level[1]}">${overall}</div><div class="lbl">綜合評分</div></div>
+      </div>
+      <div class="score-level" style="background:${level[1]}20;color:${level[1]}">${level[0]}</div>
+    </div>
+    <div class="section-title">各維度評分</div>
+    <div class="report-dims">${dims.map(d => `
+      <div class="dim-card"><div class="dim-icon">${d.icon}</div><div class="dim-name">${d.name}</div>
+      <div class="dim-score" style="color:${d.color}">${d.score}/10</div>
+      <div class="dim-bar"><div class="dim-bar-fill" style="width:${d.score*10}%;background:${d.color}"></div></div></div>`).join('')}
+    </div>
+    <div class="section-title">練習統計</div>
+    <div style="display:flex;gap:10px;margin-bottom:16px">
+      <div class="stat-card" style="flex:1;text-align:center"><div class="num" style="font-size:1.3rem">${historyEntry.rounds}</div><div class="lbl">回合數</div></div>
+      <div class="stat-card" style="flex:1;text-align:center"><div class="num" style="font-size:1.3rem">${state.currentScenario?.name||''}</div><div class="lbl">練習場景</div></div>
+    </div>
+    <div class="report-tips"><h4>💡 改進建議</h4><ul>${tips.map(t=>`<li>${t}</li>`).join('')}</ul></div>
+    <div class="report-actions">
+      <button class="btn btn-outline" onclick="goHome()">返回首頁</button>
+      <button class="btn btn-primary" onclick="startScenario('${state.currentScenario?.id}')">再練一次</button>
+    </div>`;
+  
+  showScreen('reportScreen');
+  updateStats();
+}
+
+// ===== UTILS =====
+function escHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML.replace(/\n/g, '<br>'); }
+</script>
+</body>
+</html>
